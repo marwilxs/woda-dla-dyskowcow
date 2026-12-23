@@ -30,7 +30,7 @@ header{background:var(--pas);color:#fff;position:sticky;top:0;z-index:5}
 header>div{max-width:1240px;margin:auto;padding:8px 0;display:flex;gap:8px 18px;align-items:center;flex-wrap:wrap}header{padding-inline:max(5vw,16px)}
 #zb{width:auto;max-width:min(60vw,300px);background:transparent;border-color:#ffffff70;color:#fff;font-weight:700}#zb option{color:#0c2329;background:#fff}
 nav{display:flex;gap:4px;margin-left:auto}nav a{color:#fff;text-decoration:none;font-weight:600;padding:9px 13px;border-radius:9px}nav a[aria-current]{background:#fff;color:#0a4a54}
-#stan{font-size:14px}
+#nazwij{background:transparent;border-color:#ffffff70;color:#fff}#stan{font-size:14px}
 /* dziś */
 #gora{background:var(--pas);color:#fff;padding-top:clamp(16px,3vw,36px)}
 #gora>div{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:28px clamp(20px,4vw,56px);align-items:center}
@@ -59,7 +59,7 @@ dialog{border:0;border-radius:16px;padding:24px;width:min(460px,calc(100vw - 32p
 @media(max-width:560px){.ostrz li{grid-template-columns:minmax(0,1fr)}.hist li{grid-template-columns:minmax(0,1fr) auto}.hist li>:nth-child(2){grid-column:1/-1;grid-row:2}.pomiary{grid-template-columns:repeat(2,minmax(0,1fr))}h2{font-size:25px}}
 @media(prefers-reduced-motion:no-preference){.ba{animation:ba 5s linear infinite}@keyframes ba{to{transform:translateY(-190px)}}}
 </style></head><body>
-<header><div><select id="zb" aria-label="Akwarium"></select><span id="stan" role="status"></span>
+<header><div><select id="zb" aria-label="Akwarium"></select><button id="nazwij" class="maly" data-a="nazwij" hidden>Zmień nazwę</button><span id="stan" role="status"></span>
 <nav aria-label="Widoki"><a href="#dzis">Dziś</a><a href="#pomiary">Pomiary</a><a href="#woda">Woda</a><a href="#akwarium">Akwarium</a><a href="#wiedza">Wiedza</a></nav></div></header>
 <main>
 <section id="laduje" class="band"><p>Wczytuję Twoje akwaria…</p></section>

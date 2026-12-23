@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8">
+<title>Woda dla dyskowców</title>
+<meta name="claude:search" content="Aplikacja po polsku dla akwarystów z dyskowcami: kalkulator podmian wody, dziennik pomiarów i baza wiedzy. Opisuje się akwarium, wpisuje testy wody, a strona podaje ile i kiedy podmienić, jak zrobić wodę z RO, ile dolać i co zmierzyć. Turkusowy nagłówek z rysunkiem akwarium. Inne nazwy: kalkulator wody RO, dziennik akwarium, discus water change calculator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="ikona-192.png"><link rel="apple-touch-icon" href="ikona-192.png"><meta name="theme-color" content="#0b8c99">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600;700&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#08181c);--pas:light-dark(#0b8c99,#0a4a54);--pas2:light-dark(#e3f4f5,#0f282e);--ink:light-dark(#0c2329,#e6f3f4);--cichy:light-dark(#47626a,#9dbac0);--linia:light-dark(#c4dcdf,#24454c);--pole:light-dark(#fff,#0c2126);--akc:light-dark(#d2301a,#ff7a5f);--guzik:#d2301a;--uw:light-dark(#8a5a00,#f2c14e);--ok:light-dark(#0b7480,#5fd0da)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Familjen Grotesk",Figtree,sans-serif;line-height:1.1;margin:0;font-weight:700;text-wrap:balance}
+h2{font-size:28px}h3{font-size:19px}p{margin:.5em 0;max-width:68ch}
+a{color:var(--ok)}[hidden]{display:none!important}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}.band>*{max-width:1240px;margin-inline:auto}.jasny{background:var(--pas2)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 18px;border:1.5px solid var(--linia);border-radius:10px;background:var(--pole);font-weight:600;cursor:pointer}
+button.g{background:var(--guzik);border-color:var(--guzik);color:#fff}button.maly{font-weight:500;padding:6px 12px}
+:focus-visible{outline:3px solid var(--akc);outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;padding:8px 11px;border:1.5px solid var(--linia);border-radius:9px;background:var(--pole)}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--guzik);flex:none}
+label{display:block;font-weight:500;font-size:15px}label>input,label>select,label>textarea{margin-top:4px;font-weight:400;font-size:16px}
+label.ptak{display:flex;gap:10px;align-items:center;min-height:44px}label small,.maly2{font-size:14px;color:var(--cichy);font-weight:400}
+.siatka{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,165px),1fr));gap:14px 16px;align-items:end}
+.rzad{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+/* nagłówek */
+header{background:var(--pas);color:#fff;position:sticky;top:0;z-index:5}
+header>div{max-width:1240px;margin:auto;padding:8px 0;display:flex;gap:8px 18px;align-items:center;flex-wrap:wrap}header{padding-inline:max(5vw,16px)}
+#zb{width:auto;max-width:min(60vw,300px);background:transparent;border-color:#ffffff70;color:#fff;font-weight:700}#zb option{color:#0c2329;background:#fff}
+nav{display:flex;gap:4px;margin-left:auto}nav a{color:#fff;text-decoration:none;font-weight:600;padding:9px 13px;border-radius:9px}nav a[aria-current]{background:#fff;color:#0a4a54}
+#stan{font-size:14px}
+/* dziś */
+#gora{background:var(--pas);color:#fff;padding-top:clamp(16px,3vw,36px)}
+#gora>div{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:28px clamp(20px,4vw,56px);align-items:center}
+#gora h1{font-size:clamp(34px,5vw,52px);line-height:1.05}#gora p{font-size:17px}#gora svg{width:100%;height:auto;display:block}
+#gora button:not(.g){background:transparent;border-color:#ffffff80;color:#fff}#gora .g{box-shadow:0 0 0 1.5px #ffffff50}
+.fakty{display:flex;flex-wrap:wrap;gap:8px 26px;margin:16px 0 20px;padding:0;list-style:none}.fakty b{display:block;font-size:22px;font-family:"Familjen Grotesk",sans-serif;line-height:1.2}
+.ostrz{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:0}.ostrz li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:4px 16px;padding:14px 0;border-top:1px solid var(--linia)}.ostrz p{margin:.2em 0 0}
+.poz{font-weight:700;font-size:15px}.alarm{color:var(--akc)}.uwaga{color:var(--uw)}.info{color:var(--cichy)}.ok{color:var(--ok)}
+.pomiary{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:18px}
+.pomiary button{text-align:left;padding:12px 14px;display:block;line-height:1.35;font-weight:500}.pomiary b{display:block;font:700 24px/1.2 "Familjen Grotesk",sans-serif}.pomiary .pora{border-color:var(--akc)}.pomiary small{font-size:14px;display:block}
+.dwa{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:32px 48px}
+dl{margin:14px 0 0}dl div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid var(--linia)}dd{margin:0;font-weight:600;text-align:right}
+.wykres{width:100%;height:230px;display:block;margin-top:12px}.wykres text{font-size:13px;fill:var(--cichy)}
+.lek{font-size:15px}.lek b{font-weight:700}
+fieldset{border:0;padding:0;margin:0 0 34px}legend{font:700 22px/1.2 "Familjen Grotesk",sans-serif;padding:0;margin-bottom:14px}
+.wiersz{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;align-items:end;padding:14px 0;border-top:1px solid var(--linia)}
+.skl{list-style:none;padding:0;margin:12px 0}.skl li{display:flex;justify-content:space-between;gap:16px;align-items:baseline;padding:10px 0;border-top:1px solid var(--linia)}.skl b{font:700 28px/1.1 "Familjen Grotesk",sans-serif;white-space:nowrap}
+.hist{list-style:none;padding:0;margin:12px 0}.hist li{display:grid;grid-template-columns:130px minmax(0,1fr) auto;gap:6px 16px;padding:11px 0;border-top:1px solid var(--linia);align-items:center}
+.male{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:26px 32px;margin-top:16px}.male .wykres{height:150px}
+details{border-top:1px solid var(--linia)}summary{cursor:pointer;padding:14px 0;font-weight:600;font-size:18px;min-height:44px}summary small{color:var(--cichy);font-weight:400;font-size:14px;margin-left:8px}details>div{padding-bottom:18px}
+.wzor{font-weight:600;background:var(--pas2);padding:12px 16px;border-radius:9px}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}td,th{text-align:left;padding:8px 10px 8px 0;border-top:1px solid var(--linia);white-space:nowrap}
+dialog{border:0;border-radius:16px;padding:24px;width:min(460px,calc(100vw - 32px));background:var(--bg);color:var(--ink)}dialog::backdrop{background:#04181cb0}dialog form{display:grid;gap:14px}
+#info{position:fixed;left:50%;bottom:24px;translate:-50% 0;background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:10px;font-weight:600;z-index:9;max-width:calc(100vw - 32px)}
+#pusto{max-width:640px}
+@media(max-width:820px){#gora>div{grid-template-columns:minmax(0,1fr)}nav{position:fixed;z-index:6;inset:auto 0 0;background:var(--pas);justify-content:space-around;margin:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));border-top:1px solid #ffffff40}nav a{padding:10px 9px;font-size:15px}body{padding-bottom:70px}#info{bottom:84px}}
+@media(max-width:560px){.ostrz li{grid-template-columns:minmax(0,1fr)}.hist li{grid-template-columns:minmax(0,1fr) auto}.hist li>:nth-child(2){grid-column:1/-1;grid-row:2}.pomiary{grid-template-columns:repeat(2,minmax(0,1fr))}h2{font-size:25px}}
+@media(prefers-reduced-motion:no-preference){.ba{animation:ba 5s linear infinite}@keyframes ba{to{transform:translateY(-190px)}}}
+</style></head><body>
+<header><div><select id="zb" aria-label="Akwarium"></select><span id="stan" role="status"></span>
+<nav aria-label="Widoki"><a href="#dzis">Dziś</a><a href="#pomiary">Pomiary</a><a href="#woda">Woda</a><a href="#akwarium">Akwarium</a><a href="#wiedza">Wiedza</a></nav></div></header>
+<main>
+<section id="laduje" class="band"><p>Wczytuję Twoje akwaria…</p></section>
+<section id="pusto" class="band" hidden><div><h1>Opisz swoje akwarium</h1><p>Podaj wymiary, ryby, pokarm i filtr. Potem wpisuj testy wody, a aplikacja powie, ile i kiedy podmienić, jak przygotować wodę i co zmierzyć.</p><button class="g" data-a="nowe">Dodaj akwarium</button> <button data-a="wczytaj-start" id="wcz-start" hidden>Wczytaj kopię</button><input id="plik-start" type="file" accept="application/json,.json" aria-label="Plik z kopią" hidden></div></section>
+<div data-w="dzis" hidden><section id="gora" class="band"></section><section id="dzis2"></section></div>
+<div data-w="pomiary" hidden>
+ <section class="band"><div><h2 id="pom-tyt">Wpisz pomiar</h2><p>Wpisz tylko to, co zmierzyłeś. Test NO₃ rób przed podmianą.</p><form id="fpom" autocomplete="off"></form></div></section>
+ <section class="band jasny"><div><h2>Przebieg</h2><div id="male" class="male"></div></div></section>
+ <section class="band"><div><div class="rzad" style="justify-content:space-between"><h2>Dziennik</h2><div class="rzad"><button class="maly" data-a="dlg" data-typ="podmiana">Dodaj podmianę</button><button class="maly" data-a="dlg" data-typ="dolewka">Dodaj dolewkę</button><button class="maly" data-a="dlg" data-typ="serwis">Dodaj serwis</button><button class="maly" data-a="csv">Kopiuj jako CSV</button></div></div><ul id="hist" class="hist"></ul></div></section>
+</div>
+<div data-w="woda" hidden>
+ <section class="band"><div class="dwa"><div id="przepis-we"></div><div id="przepis" aria-live="polite"></div></div></section>
+ <section class="band jasny"><div id="fwoda"></div></section>
+ <section class="band"><div id="dolewka"></div></section>
+</div>
+<div data-w="akwarium" hidden><section class="band"><div><h2 style="margin-bottom:6px">Akwarium</h2><p style="margin-bottom:26px">Zmiany zapisują się same.</p><div id="fzb"></div></div></section></div>
+<div data-w="wiedza" hidden><section class="band"><div><h2>Baza wiedzy</h2><p>Streszczenie researchu ze źródłami. „Propozycja” oznacza wybór przyjęty w aplikacji, a nie ustaloną normę.</p><label style="max-width:420px;margin:16px 0">Szukaj<input id="szukaj" type="search" placeholder="np. azotyny, RO, kubełek"></label><div id="wiedza"></div></div></section></div>
+</main>
+<dialog id="dlg" aria-labelledby="dlg-t"><form id="fdlg" method="dialog"></form></dialog>
+<div id="info" role="status" hidden></div>
+<script src="silnik.js"></script><script src="baza.js"></script><script src="app.js"></script>
+</body></html>

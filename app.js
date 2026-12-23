@@ -74,8 +74,11 @@ const wybor = (p, l, opcje) => `<label for="z-${p.replace(/\./g, '-')}">${l}<sel
 const ptak = (p, l) => `<label class="ptak"><input id="z-${p}" type="checkbox" data-z="${p}" data-t="b"${wez(z(), p) ? ' checked' : ''}>${l}</label>`;
 const pary = (o, n = x => x.nazwa) => Object.entries(o).map(([k, v]) => [k, n(v)]);
 
-function formularze() {
+function listaZb() {
   const sel = $('#zb'); sel.innerHTML = st.zb.map(a => `<option value="${esc(a.id)}"${a.id === st.id ? ' selected' : ''}>${esc(a.nazwa)}</option>`).join('') + '<option value="+">+ Nowe akwarium</option>'; sel.hidden = !st.zb.length; $('#nazwij').hidden = !st.zb.length;
+}
+function formularze() {
+  listaZb();
   const a = z(); if (!a) return;
   $('#fzb').innerHTML = `
   <fieldset><legend>Zbiornik</legend><div class="siatka">${tekst('nazwa', 'Nazwa')}${tekst('start', 'Data założenia', 'date')}${pole('dl', 'Długość', 'cm')}${pole('szer', 'Szerokość', 'cm')}${pole('wys', 'Wysokość', 'cm')}${pole('netto', 'Woda netto', 'l', 'policzę sam')}${wybor('wystroj', 'Rodzaj', pary(S.WYSTROJE, x => x[0]))}${tekst('podloze', 'Podłoże (nazwa, grubość)')}</div><div class="rzad" style="gap:4px 24px;margin-top:10px">${ptak('rosliny', 'Rośliny')}${ptak('drewno', 'Korzenie lub drewno')}${ptak('skaly', 'Skały')}</div><p class="maly2" id="netto-op"></p></fieldset>
@@ -84,7 +87,7 @@ function formularze() {
   <fieldset><legend>Filtracja i napowietrzanie</legend>${(a.filtry || []).map((p, i) => `<div class="wiersz">${wybor(`filtry.${i}.typ`, 'Typ', [['kubelek', 'Kubełek'], ['sump', 'Sump'], ['wew', 'Wewnętrzny'], ['gabka', 'Gąbkowy'], ['kaskada', 'Kaskada']])}${tekst(`filtry.${i}.nazwa`, 'Model')}${pole(`filtry.${i}.media`, 'Wkłady', 'l')}${pole(`filtry.${i}.przeplyw`, 'Przepływ z pudełka', 'l/h')}${pole(`filtry.${i}.zmierzony`, 'Zmierzony', 'l/h')}<button class="maly" data-a="usun-el" data-l="filtry" data-i="${i}">Usuń</button></div>`).join('')}<button class="maly" data-a="dodaj-el" data-l="filtry">Dodaj filtr</button><div class="rzad" style="gap:4px 24px;margin:12px 0">${ptak('prefiltr', 'Prefiltr przed kubełkiem')}${ptak('napow', 'Kamień napowietrzający')}${ptak('uv', 'Lampa UV')}</div><div class="siatka">${pole('gabkaDni', 'Gąbka na wlocie co', 'dni')}${pole('prefDni', 'Prefiltr co', 'dni')}${pole('kubDni', 'Kubełek co', 'dni')}</div><p id="filtr-op"></p></fieldset>
   <fieldset><legend>Pokrywa i pokój</legend><div class="siatka">${wybor('oslona', 'Pokrywa', pary(S.OSLONY, x => x[0]))}${pole('pokojT', 'Temperatura w pokoju', '°C')}${pole('pokojRH', 'Wilgotność w pokoju', '%')}</div></fieldset>
   <fieldset><legend>Dotychczasowe podmiany</legend><p>Posłużą do porównania z planem.</p><div class="siatka">${pole('zwyklaL', 'Ile', 'l')}${pole('zwyklaDni', 'Co ile', 'dni')}</div></fieldset>
-  ${st.zrodlo === 'db' || window.claude ? '' : `<fieldset><legend>Kopia zapasowa</legend><p>Dane są tylko w tej przeglądarce. Zapisz plik, żeby ich nie stracić albo przenieść je na inne urządzenie. Wczytanie dodaje akwaria z pliku, a te same wpisy zastępuje.</p><div class="rzad"><button data-a="kopia">Zapisz do pliku</button><button data-a="wczytaj">Wczytaj z pliku</button><input id="plik" type="file" accept="application/json,.json" aria-label="Plik z kopią" hidden></div></fieldset>`}
+  ${st.zrodlo === 'db' || window.claude ? '' : `<fieldset><legend>Kopia zapasowa</legend><p>${chmura ? 'Dane są tylko w tej przeglądarce. Zaloguj się, żeby mieć je na każdym urządzeniu, albo zapisz' : 'Dane są tylko w tej przeglądarce. Zapisz'} plik, żeby ich nie stracić albo przenieść je na inne urządzenie. Wczytanie dodaje akwaria z pliku, a te same wpisy zastępuje.</p><div class="rzad"><button data-a="kopia">Zapisz do pliku</button><button data-a="wczytaj">Wczytaj z pliku</button><input id="plik" type="file" accept="application/json,.json" aria-label="Plik z kopią" hidden></div></fieldset>`}
   <button data-a="usun-zb" class="maly">Usuń to akwarium</button>`;
   const M = a.mineral, m = a.metoda, zr = m === 'odpad' ? 'odpad' : 'kran', c = S.cele(a).p.start;
   $('#przepis-we').innerHTML = `<h2>Przygotuj wodę</h2><div class="siatka" style="margin-top:18px"><label for="ile-l">Ile wody <small>l</small><input id="ile-l" inputmode="decimal" placeholder="z planu"></label>${wybor('metoda', 'Z czego', Object.entries(S.METODY))}${m === 'sol' ? wybor('mineral', 'Sól mineralna', [['', 'Wybierz produkt'], ...pary(S.MINERALY)]) : ''}${m === 'sol' && M && !S.MINERALY[M]?.k ? pole('mk', 'µS/cm na 1 g/l') : ''}${m === 'sol' && M === 'inny' ? pole('mgh', 'GH na 1 g/l') + pole('mkh', 'KH na 1 g/l') : ''}${m === 'zwiazki' ? wybor('cacl2', 'Chlorek wapnia', [['', 'Dwuwodny (·2H₂O)'], ['bezwodny', 'Bezwodny']]) : ''}</div>`;
@@ -268,6 +271,9 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
   const potw = () => { if (pewne === b) return true; pewne = b; b.dataset.byl = b.textContent; b.textContent = 'Na pewno?'; setTimeout(() => { if (pewne === b) { b.textContent = b.dataset.byl; pewne = null; } }, 4000); return false; };
   if (a === 'nowe') oknoNazwy(true);
+  if (a === 'zaloguj') zalogujSie();
+  if (a === 'wyloguj') wylogujSie();
+  if (a === 'przenies') przenies();
   if (a === 'nazwij') oknoNazwy(false);
   if (a === 'dlg') okno(b.dataset.typ);
   if (a === 'zamknij') $('#dlg').close();
@@ -294,27 +300,78 @@ function pokaz() {
   rysuj();
 }
 function zLokalnych() { const d = pam.get('dyskowce-dane') || { zb: [], wp: [] }; Object.assign(st, { zb: d.zb, wp: d.wp, zrodlo: 'lokalnie', gotZ: true, gotW: true }); $('#wcz-start').hidden = !!window.claude; stan('Dane tylko w tej przeglądarce'); pokaz(); oddajSzkic(); }
-async function start(dane) {
-  szkic = dane?.szkic || null; rWiedza(); rysuj();
-  const [db, user] = window.claude?.use ? await Promise.all([claude.use('db'), claude.use('user')]) : [];
-  const uid = await user?.id(); if (!db || !uid || (await user.can('data.write')) === false) return zLokalnych(); // bez prawa zapisu: własne dane w tej przeglądarce
-  kolZ = db.collection(`data/users/${uid}/lists/zbiorniki`); kolW = db.collection(`data/users/${uid}/lists/wpisy`); st.zrodlo = 'db';
+// Dane z konta (w Claude albo w Firebase); obie strony mają ten sam sposób odczytu i zapisu
+function podlacz(kz, kw) {
+  kolZ = kz; kolW = kw; st.zrodlo = 'db'; let padlo = false;
   const zegar = setTimeout(() => stan('Nie mogę połączyć się z danymi, próbuję dalej'), 10000);
-  const zle = () => { clearTimeout(zegar); stan('Brak dostępu do danych. Otwórz stronę ponownie.'); };
-  const ok = s => { if (!s.metadata.fromCache && st.gotZ && st.gotW) { clearTimeout(zegar); if (/próbuję/.test($('#stan').textContent)) stan(''); } };
+  const zle = () => { padlo = true; clearTimeout(zegar); stan('Brak dostępu do danych. Otwórz stronę ponownie.'); $('#laduje').innerHTML = '<p>Nie udało się odczytać danych z Twojego konta.</p>'; };
+  const ok = s => { if (!padlo && !s.metadata.fromCache && st.gotZ && st.gotW) { clearTimeout(zegar); if (/próbuję/.test($('#stan').textContent)) stan(''); } };
   const porz = l => [...l].sort((a, b) => (a.utw || 0) - (b.utw || 0));
   kolZ.onSnapshot(s => {
     if (s.metadata.fromCache && s.empty) return;
     const nowe = porz(s.docs.map(d => ({ ...structuredClone(d.data()), ...czeka[d.id], id: d.id })));
-    const inne = JSON.stringify(nowe.find(a => a.id === st.id)) !== JSON.stringify(z()) || nowe.length !== st.zb.length;
+    const inne = uporz(nowe) !== uporz(st.zb);
     st.zb = nowe; const pierwszy = !st.gotZ; st.gotZ = true; ok(s);
+    if (inne) listaZb();
     if (inne && !document.activeElement?.closest?.('#fzb,#fwoda,#przepis-we,#fpom')) formularze();
-    if (pierwszy || inne) pokaz(); if (pierwszy) oddajSzkic();
+    if (pierwszy || inne) pokaz(); if (pierwszy) { oddajSzkic(); zPrzegladarki(); }
   }, zle);
   kolW.orderBy('t', 'desc').limit(1000).onSnapshot(s => {
     if (s.metadata.fromCache && s.empty) return;
-    st.wp = s.docs.map(d => ({ ...d.data(), id: d.id })); const pierwszy = !st.gotW; st.gotW = true; ok(s); pokaz(); if (pierwszy) oddajSzkic();
+    const wp = s.docs.map(d => ({ ...d.data(), id: d.id })), inne = uporz(wp) !== uporz(st.wp);
+    st.wp = wp; const pierwszy = !st.gotW; st.gotW = true; ok(s); if (inne || pierwszy) pokaz(); if (pierwszy) { oddajSzkic(); zPrzegladarki(); }
   }, zle);
+}
+// Tekst do porównań, niezależny od kolejności pól
+const uporz = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+
+// ── Konto Google (tylko poza Claude) ────────────────────────
+let chmura = null, konto = null;
+function zPrzegladarki() { // akwaria założone przed zalogowaniem
+  const d = konto && st.gotZ && st.gotW ? pam.get('dyskowce-dane') : null; $('#przenies').hidden = !d?.zb?.length;
+  if (d?.zb?.length) $('#przenies-t').textContent = `W tej przeglądarce są akwaria zapisane bez konta: ${d.zb.map(a => a.nazwa).join(', ')}. Przenieść je na konto ${konto.nazwa}?`;
+}
+async function przenies() {
+  const d = pam.get('dyskowce-dane'); if (!d || !konto) return;
+  try {
+    for (const { id, ...a } of d.zb) if (!st.zb.some(q => q.id === id)) await kolZ.doc(id).set(a);
+    for (const { id, ...w } of d.wp) if (!st.wp.some(q => q.id === id)) await kolW.doc(id).set(w);
+    localStorage.removeItem('dyskowce-dane'); $('#przenies').hidden = true; info('Akwaria są na Twoim koncie.');
+  } catch (e) { blad(e); }
+}
+async function zalogujSie() {
+  if (!chmura) return info('Logowanie wymaga internetu. Odśwież stronę i spróbuj ponownie.');
+  try { await chmura.zaloguj(); } catch (e) {
+    if (/popup-closed|cancelled-popup/.test(e?.code)) return;
+    info(e?.code === 'auth/popup-blocked' ? 'Przeglądarka zablokowała okno logowania. Zezwól na wyskakujące okna.' : e?.code === 'auth/unauthorized-domain' ? 'Ten adres nie jest jeszcze dopuszczony do logowania w Firebase.' : 'Nie udało się zalogować. Spróbuj ponownie.');
+  }
+}
+async function wylogujSie() {
+  await oproznij();
+  if (!(await chmura.wyloguj())) return info('Są niewysłane zmiany. Połącz się z internetem i spróbuj ponownie.');
+  pam.set('dyskowce-konto', false); location.hash = 'dzis'; location.reload();
+}
+async function startKonta() {
+  if (!(await import('./config.js').catch(() => null))?.firebaseConfig) return zLokalnych(); // bez skonfigurowanej bazy działa jak dotąd
+  try { chmura = await import('./chmura.js'); } catch { // bez internetu albo plik otwarty z dysku
+    if (!pam.get('dyskowce-konto')) return zLokalnych();
+    stan('Brak połączenia'); $('#laduje').innerHTML = '<p>Nie mogę połączyć się z Twoim kontem. Sprawdź internet i odśwież stronę.</p>'; return;
+  }
+  chmura.naBlad(blad); $('#konto').hidden = $('#pusto-konto').hidden = false;
+  chmura.naKonto(k => {
+    if (konto) return; // po wylogowaniu strona się przeładowuje
+    if (!k) { if (st.zrodlo !== 'lokalnie') zLokalnych(); return; }
+    konto = k; pam.set('dyskowce-konto', true); Object.assign(st, { zb: [], wp: [], id: null, gotZ: false, gotW: false, edyt: null }); szkic = null; stan(k.nazwa); $('#pusto-konto').hidden = true;
+    $('#konto').textContent = 'Wyloguj'; $('#konto').dataset.a = 'wyloguj'; rysuj(); podlacz(k.zb, k.wp);
+  });
+}
+
+async function start(dane) {
+  szkic = dane?.szkic || null; rWiedza(); rysuj();
+  if (!window.claude?.use) return startKonta();
+  const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]), uid = await user?.id();
+  if (!db || !uid || (await user.can('data.write')) === false) return zLokalnych(); // bez prawa zapisu: własne dane w tej przeglądarce
+  podlacz(db.collection(`data/users/${uid}/lists/zbiorniki`), db.collection(`data/users/${uid}/lists/wpisy`));
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
 }

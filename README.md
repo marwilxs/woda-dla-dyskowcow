@@ -12,7 +12,14 @@ Aplikacja w przeglądarce dla akwariów z dyskowcami: kalkulator podmian wody, d
 
 Otwórz `index.html` w przeglądarce. Nie ma instalacji ani kroku budowania. Na serwerze (np. GitHub Pages) wystarczy wgrać wszystkie pliki.
 
-Poza Claude dane zapisują się tylko w danej przeglądarce i nie przechodzą między urządzeniami. Kopię zapisuje się i wczytuje w zakładce Akwarium.
+Bez logowania dane zapisują się tylko w danej przeglądarce. Po zalogowaniu kontem Google są w Firebase i widać je na każdym urządzeniu. Każdy użytkownik ma dostęp tylko do własnych akwariów. Właściciel projektu Firebase widzi wszystkie dane w konsoli.
+
+## Baza danych
+
+1. W [konsoli Firebase](https://console.firebase.google.com) załóż projekt, włącz logowanie Google i utwórz bazę Firestore.
+2. Wklej zawartość `firestore.rules` w zakładce Rules i opublikuj. Powtórz to po każdej zmianie tego pliku.
+3. Dodaj aplikację webową i wpisz jej konfigurację do `config.js`. Te wartości są publiczne, danych pilnują reguły.
+4. Dodaj adres strony do dozwolonych domen logowania.
 
 ## Pliki
 
@@ -21,6 +28,9 @@ Poza Claude dane zapisują się tylko w danej przeglądarce i nie przechodzą mi
 | `silnik.js` | wzory, profile i progi, bez dostępu do strony |
 | `baza.js` | baza wiedzy ze źródłami |
 | `app.js` | ekran, formularze, wykresy i zapis |
+| `chmura.js` | logowanie Google i zapis w Firestore |
+| `config.js` | konfiguracja Firebase, `null` wyłącza logowanie |
+| `firestore.rules` | reguły dostępu do bazy |
 | `index.html` | układ i style |
 | `test.js` | testy wzorów: `node test.js` |
 

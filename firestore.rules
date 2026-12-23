@@ -1,0 +1,16 @@
+rules_version = '2';
+// Reguły bazy. Po zmianie trzeba je też opublikować w konsoli Firebase.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Każdy czyta i zapisuje tylko własne akwaria. Reszta bazy jest zamknięta.
+    match /akwaria/{uid}/{zbior}/{id} {
+      function wlasne() {
+        return request.auth != null && request.auth.uid == uid
+               && request.auth.token.firebase.sign_in_provider != 'anonymous'
+               && zbior in ['zbiorniki', 'wpisy'];
+      }
+      allow read, delete: if wlasne();
+      allow create, update: if wlasne() && request.resource.data.size() <= 60;
+    }
+  }
+}

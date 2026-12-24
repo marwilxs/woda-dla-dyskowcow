@@ -8,6 +8,8 @@ Aplikacja w przeglądarce dla akwariów z dyskowcami: kalkulator podmian wody, d
 - dolewka i parowanie, prognoza KH, toksyczny NH₃ z pH i temperatury
 - lista pomiarów do zrobienia i ostrzeżenia
 
+Uwagi i dyskusja: [forum.pkmd.pl](https://forum.pkmd.pl/). Logo PKMD należy do [Polskiego Klubu Miłośników Dyskowców](https://pkmd.pl/).
+
 ## Uruchomienie
 
 Otwórz `index.html` w przeglądarce. Nie ma instalacji ani kroku budowania. Na serwerze (np. GitHub Pages) wystarczy wgrać wszystkie pliki.
@@ -32,6 +34,7 @@ Bez logowania dane zapisują się tylko w danej przeglądarce. Po zalogowaniu ko
 | `config.js` | konfiguracja Firebase, `null` wyłącza logowanie |
 | `firestore.rules` | reguły dostępu do bazy |
 | `index.html` | układ i style |
+| `obraz-*.webp` | zrzuty ekranu do instrukcji |
 | `test.js` | testy wzorów: `node test.js` |
 
 ## Zastrzeżenie

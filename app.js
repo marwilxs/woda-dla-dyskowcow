@@ -118,7 +118,7 @@ async function wczytajKopie(el) {
   const idOk = q => q && typeof q === 'object' && typeof q.id === 'string';
   if (!Array.isArray(d?.zb) || !Array.isArray(d?.wp) || !d.zb.every(a => idOk(a) && Array.isArray(a.pokarmy) && Array.isArray(a.filtry)) || !d.wp.every(w => idOk(w) && S.jest(w.t))) return info('To nie jest kopia z tej aplikacji.');
   const dodajDo = (stare, nowe) => [...stare.filter(a => !nowe.some(b => b.id === a.id)), ...nowe];
-  st.zb = dodajDo(st.zb, d.zb); st.wp = dodajDo(st.wp, d.wp); const ok = lokalnie();
+  st.zb = dodajDo(st.zb, d.zb); st.wp = dodajDo(st.wp, d.wp); const ok = lokalnie(); location.hash = 'dzis';
   wybierz(d.zb[0]?.id ?? st.id); info(ok ? 'Kopia wczytana.' : 'Wczytane, ale przeglądarka blokuje zapis.');
 }
 
@@ -206,11 +206,12 @@ function wykres(svg, { serie, pasmo, linia, osX, m = 0 }) {
 
 // ── Widok Dziś ──────────────────────────────────────────────
 const skladnikiTxt = w => w.skladniki.map(s => `${esc(s.co)}: ${f(s.ile, s.j === 'g' ? (s.ile < 10 ? 1 : 0) : 1)} ${s.j}`).join(', ');
+const co = n => (n === 1 ? 'codziennie' : n === 3.5 ? '2 razy w tygodniu' : n === 7 ? 'raz w tygodniu' : `co ${f(n)} dni`);
 function rDzis() {
   const a = z(), W = wp(), t = Date.now(), p = S.plan(a, W, t), pr = S.przepis(a, p.l), c = S.cele(a), par = S.parowanie(a, W), h = S.harmonogram(a, W, t), o = S.ostatnie(W), os = S.ostrzezenia(a, W, t), kar = S.karmienie(a), fi = S.filtracja(a), doj = S.dojrzalosc(W);
-  const r = roznica(p.termin), kiedyT = r <= 0 ? 'Dziś' : r === 1 ? 'Jutro' : `Za ${r} dni`, co = p.n === 1 ? 'codziennie' : p.n === 3.5 ? '2 razy w tygodniu' : p.n === 7 ? 'raz w tygodniu' : `co ${f(p.n)} dni`;
+  const r = roznica(p.termin), kiedyT = r <= 0 ? 'Dziś' : r === 1 ? 'Jutro' : `Za ${r} dni`, coIle = co(p.n);
   const dol = W.filter(w => w.typ === 'dolewka').sort((x, y) => y.t - x.t)[0], dolDni = dol ? Math.max(0, Math.round((t - dol.t) / D)) : 1, dolL = Math.min(par.l * (dol ? dolDni : 1), p.V * 0.05);
-  $('#gora').innerHTML = `<div><div><h1>${kiedyT} podmień ${p.l} l wody</h1><ul class="fakty"><li><b>${f(p.x * 100, 0)}%</b>wody netto</li><li><b>${co}</b>${p.zrodlo === 'pomiary' ? 'według Twoich testów' : p.uciety ? 'na razie, ostrożnie' : 'wartość startowa'}</li>${p.po.ec !== null && Math.abs(p.po.ec - p.EC) > 5 ? `<li><b>${f(p.EC, 0)} → ${f(p.po.ec, 0)}</b>µS/cm po podmianie</li>` : ''}</ul><p>${pr.brak ? `Żeby podać przepis na wodę, potrzebuję: ${pr.brak}. <a href="#woda" style="color:#fff">Uzupełnij</a>` : `${skladnikiTxt(pr)}. Podgrzej do temperatury akwarium${o.temp ? `, ${f(o.temp.v)}°C` : ''}.`}</p>${p.powod ? `<p>${esc(p.powod)}</p>` : ''}<div class="rzad" style="margin-top:20px"><button class="g" data-a="dlg" data-typ="podmiana">Zapisz podmianę</button><button data-a="dlg" data-typ="dolewka">${dolL >= 0.5 ? `Dolej ${f(dolL)} l RO` : 'Zapisz dolewkę'}</button></div></div>${rysunek(a, p)}</div>`;
+  $('#gora').innerHTML = `<div><div><h1>${kiedyT} podmień ${p.l} l wody</h1><ul class="fakty"><li><b>${f(p.x * 100, 0)}%</b>wody netto</li><li><b>${coIle}</b>${p.zrodlo === 'pomiary' ? 'według Twoich testów' : p.uciety ? 'na razie, ostrożnie' : 'wartość startowa'}</li>${p.po.ec !== null && Math.abs(p.po.ec - p.EC) > 5 ? `<li><b>${f(p.EC, 0)} → ${f(p.po.ec, 0)}</b>µS/cm po podmianie</li>` : ''}</ul><p>${pr.brak ? `Żeby podać przepis na wodę, potrzebuję: ${pr.brak}. <a href="#woda" style="color:#fff">Uzupełnij</a>` : `${skladnikiTxt(pr)}. Podgrzej do temperatury akwarium${o.temp ? `, ${f(o.temp.v)}°C` : ''}.`}</p>${p.powod ? `<p>${esc(p.powod)}</p>` : ''}<div class="rzad" style="margin-top:20px"><button class="g" data-a="dlg" data-typ="podmiana">Zapisz podmianę</button><button data-a="dlg" data-typ="dolewka">${dolL >= 0.5 ? `Dolej ${f(dolL)} l RO` : 'Zapisz dolewkę'}</button></div></div>${rysunek(a, p)}</div>`;
   const serw = [['gabka', 'gabkaDni'], a.prefiltr && ['prefiltr', 'prefDni'], (a.filtry || []).some(q => q.typ === 'kubelek') && ['kubelek', 'kubDni']].filter(Boolean).map(([k, d]) => { const ost = W.filter(w => w.typ === 'serwis' && w.co === k).sort((x, y) => y.t - x.t)[0]; const baza = ost?.t ?? (k === 'kubelek' && a.start ? new Date(a.start + 'T12:00').getTime() : null); return a[d] ? `<div><dt>${SERWIS[k]}, co ${f(a[d], 0)} dni</dt><dd class="${baza && baza + a[d] * D < t ? 'uwaga' : ''}">${baza ? kiedy(baza + a[d] * D) : 'zapisz pierwsze'}</dd></div>` : ''; }).join('');
   const pora = h.lista.filter(x => x.pora), zwy = a.zwyklaL > 0 && a.zwyklaDni > 0 ? { x: Math.min(1, a.zwyklaL / p.V), n: a.zwyklaDni } : null;
   const mkh = p.g ?? p.gKarm;
@@ -252,11 +253,21 @@ function rWiedza() {
   const t = $('#tab-profili'); if (t) t.innerHTML = `<div class="scroll"><table><thead><tr><th>Profil</th><th>pH</th><th>µS/cm</th><th>GH</th><th>KH</th><th>°C</th><th>NO₃ do</th></tr></thead><tbody>${Object.values(pr).map(p => `<tr><td>${p.nazwa}</td><td>${r(p.ph)}</td><td>${r(p.ec)}</td><td>${r(p.gh)}</td><td>${p.kh[1] ? r(p.kh) : '0'}</td><td>${r(p.temp)}</td><td>${p.no3}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
-const WIDOKI = { dzis: rDzis, pomiary: rPomiary, woda: rWoda, akwarium: rAkw, wiedza: null };
+// Strona główna: przykład liczony tym samym silnikiem co prawdziwe akwaria
+function rPrzyklad() {
+  const a = { ...NOWE(), drewno: true, ile: 7 }, p = S.plan(a, [], Date.now());
+  $('#prz-t').textContent = `Przykład: ${f(a.dl)} × ${f(a.szer)} × ${f(a.wys)} cm, ${a.ile} dorosłych dyskowców, jeszcze bez testów wody.`;
+  $('#prz-f').innerHTML = `<li><b>${p.l} l</b>do podmiany</li><li><b>${f(p.x * 100, 0)}%</b>wody netto</li><li><b>${co(p.n)}</b>na początek</li>`;
+  $('#prz-r').innerHTML = rysunek(a, p).replace(/(id="|#)(wo|sz|ryba)\b/g, '$1prz-$2'); // własne id, bo ukryty rysunek nie oddaje wzorów
+}
+const WIDOKI = { dzis: rDzis, pomiary: rPomiary, woda: rWoda, akwarium: rAkw, wiedza: null, start: null, instrukcja: null };
 let ostWidok = null;
 function rysuj() {
-  const got = st.gotZ && st.gotW, w = Object.hasOwn(WIDOKI, location.hash.slice(1)) ? location.hash.slice(1) : 'dzis';
-  $('#laduje').hidden = got || w === 'wiedza'; $('#pusto').hidden = !got || !!z() || w === 'wiedza';
+  // Bez konta pierwsza jest strona główna, po zalogowaniu od razu plan
+  const got = st.gotZ && st.gotW, zKontem = konto || window.claude || pam.get('dyskowce-konto'), h = location.hash.slice(1), w = Object.hasOwn(WIDOKI, h) ? h : zKontem ? 'dzis' : 'start', stale = w === 'wiedza' || w === 'instrukcja', glowna = w === 'start' || (!stale && got && !z());
+  $('#pusto').hidden = !glowna; $('#instrukcja').hidden = w !== 'instrukcja'; $('#laduje').hidden = got || stale || glowna;
+  $('#hero-moje').hidden = !z(); $('#hero-nowe').hidden = !!z(); $('#hero-konto').hidden = $('#pusto-konto').hidden = !chmura || !!konto; $('#hero-nowe').textContent = chmura && !konto ? 'Zacznij bez logowania' : 'Dodaj pierwsze akwarium';
+  document.body.classList.toggle('bez', !z());
   for (const e of $$('[data-w]')) e.hidden = e.dataset.w !== w || (w !== 'wiedza' && !(got && z()));
   for (const n of $$('nav a')) n.hash === '#' + w ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current');
   if (w !== ostWidok) { ostWidok = w; scrollTo(0, 0); }
@@ -271,6 +282,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
   const potw = () => { if (pewne === b) return true; pewne = b; b.dataset.byl = b.textContent; b.textContent = 'Na pewno?'; setTimeout(() => { if (pewne === b) { b.textContent = b.dataset.byl; pewne = null; } }, 4000); return false; };
   if (a === 'nowe') oknoNazwy(true);
+  if (a === 'do') document.getElementById(b.dataset.do).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   if (a === 'zaloguj') zalogujSie();
   if (a === 'wyloguj') wylogujSie();
   if (a === 'przenies') przenies();
@@ -299,7 +311,7 @@ function pokaz() {
   if (!z()) { const w = pam.get('dyskowce-wybor'); st.id = (st.zb.find(a => a.id === w) || st.zb[0])?.id ?? null; formularze(); }
   rysuj();
 }
-function zLokalnych() { const d = pam.get('dyskowce-dane') || { zb: [], wp: [] }; Object.assign(st, { zb: d.zb, wp: d.wp, zrodlo: 'lokalnie', gotZ: true, gotW: true }); $('#wcz-start').hidden = !!window.claude; stan('Dane tylko w tej przeglądarce'); pokaz(); oddajSzkic(); }
+function zLokalnych() { const d = pam.get('dyskowce-dane') || { zb: [], wp: [] }; Object.assign(st, { zb: d.zb, wp: d.wp, zrodlo: 'lokalnie', gotZ: true, gotW: true }); $('#wcz-start').hidden = !!window.claude; stan(st.zb.length ? 'Dane tylko w tej przeglądarce' : ''); pokaz(); oddajSzkic(); }
 // Dane z konta (w Claude albo w Firebase); obie strony mają ten sam sposób odczytu i zapisu
 function podlacz(kz, kw) {
   kolZ = kz; kolW = kw; st.zrodlo = 'db'; let padlo = false;
@@ -357,17 +369,17 @@ async function startKonta() {
     if (!pam.get('dyskowce-konto')) return zLokalnych();
     stan('Brak połączenia'); $('#laduje').innerHTML = '<p>Nie mogę połączyć się z Twoim kontem. Sprawdź internet i odśwież stronę.</p>'; return;
   }
-  chmura.naBlad(blad); $('#konto').hidden = $('#pusto-konto').hidden = false;
+  chmura.naBlad(blad); $('#konto').hidden = false; rysuj();
   chmura.naKonto(k => {
     if (konto) return; // po wylogowaniu strona się przeładowuje
     if (!k) { if (st.zrodlo !== 'lokalnie') zLokalnych(); return; }
-    konto = k; pam.set('dyskowce-konto', true); Object.assign(st, { zb: [], wp: [], id: null, gotZ: false, gotW: false, edyt: null }); szkic = null; stan(k.nazwa); $('#pusto-konto').hidden = true;
-    $('#konto').textContent = 'Wyloguj'; $('#konto').dataset.a = 'wyloguj'; rysuj(); podlacz(k.zb, k.wp);
+    konto = k; pam.set('dyskowce-konto', true); Object.assign(st, { zb: [], wp: [], id: null, gotZ: false, gotW: false, edyt: null }); szkic = null; stan(k.nazwa);
+    $('#konto').textContent = 'Wyloguj'; $('#konto').dataset.a = 'wyloguj'; if (location.hash === '#start') location.hash = 'dzis'; rysuj(); podlacz(k.zb, k.wp);
   });
 }
 
 async function start(dane) {
-  szkic = dane?.szkic || null; rWiedza(); rysuj();
+  szkic = dane?.szkic || null; rWiedza(); rPrzyklad(); rysuj();
   if (!window.claude?.use) return startKonta();
   const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]), uid = await user?.id();
   if (!db || !uid || (await user.can('data.write')) === false) return zLokalnych(); // bez prawa zapisu: własne dane w tej przeglądarce

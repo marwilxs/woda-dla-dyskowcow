@@ -2,6 +2,10 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 1.3.2 (25 grudnia 2026)
+
+- objaśnienia w zakładce Woda: skąd wziąć mnożnik miernika, czym jest chloramina i jak ją sprawdzić
+
 ## 1.3.1 (25 grudnia 2026)
 
 - po publikacji nowej wersji przeglądarka nie łączy już jej z plikami starej

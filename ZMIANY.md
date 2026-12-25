@@ -2,6 +2,10 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 1.1.2 (25 grudnia 2026)
+
+- gdy woda jest kwaśna, a NH₄ nie jest zmierzone albo jest powyżej zera, przepis ze składników nie zawiera sody
+
 ## 1.1.1 (25 grudnia 2026)
 
 - przy zapisie podmiany są dwa osobne pola: przewodność w akwarium po podmianie i przewodność nowej wody

@@ -26,6 +26,8 @@ const wm=[{t:T,typ:'pomiar',ec:1300,ph:5.5,temp:28.5},{t:T-2*D,typ:'pomiar',paro
 {const l=[{t:T,typ:'pomiar',ph:8,nh4:.5,temp:28}];A(S.ostrzezenia(M,l,T)[0].tytul.includes('Toksyczny'))}
 // pomiar przewodności zapisany razem z podmianą jest ważniejszy niż rozcieńczanie
 {const l=[{t:T-2*36e5,typ:'pomiar',ec:1404}],e=x=>S.plan(M,[...l,{t:T-36e5,typ:'podmiana',l:30,...x}],T).EC;bl(e({ecW:1280}),1388.5,.01,'nowa woda');bl(e({ec:1280}),1280,0,'po podmianie');bl(e({ec:1280,ecW:412}),1280,0,'oba pola');A(S.ostrzezenia(M,[...l,{t:T-36e5,typ:'podmiana',l:30,ec:1280}],T).some(o=>/Przewodność 1\s?280/.test(o.tytul)))}
+// kwaśna woda bez NH4: przepis z domu bez sody, po NH4 = 0 soda wraca
+{const zd={...M,metoda:'dom',zapasy:{ro:true,cacl2:true,mgso4:true,nahco3:true}},so=l=>{const p=S.plan(zd,l,T);return[p.bezSody,S.przepis(p.zw,30).skladniki.some(s=>s.co.includes('Soda'))]};A.deepEqual(so([{t:T,typ:'pomiar',ph:5.5,ec:1280}]),[true,false]);A.deepEqual(so([{t:T,typ:'pomiar',ph:5.5,ec:1280,nh4:0}]),[false,true]);A.deepEqual(so([{t:T,typ:'pomiar',ph:7}]),[false,true]);n+=3}
 // puste i skrajne dane nie dają NaN
 for(const z of [{},{profil:'heckel'},{...M,metoda:'samkran'},{...M,pokarmy:[],ile:0},{...M,mineral:null}]){const p=S.plan(z,[],T);JSON.stringify(p,(k,v)=>{if(typeof v==='number')A(isFinite(v),k+' '+v);return v});S.ostrzezenia(z,[],T);S.prognoza(p,14,{x:.1,n:2.5});S.harmonogram(z,[],T);S.filtracja(z);n++}
 // kostka i składniki z domu

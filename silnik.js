@@ -282,10 +282,20 @@ const Silnik = (() => {
   };
 
   const plan = (z, wpisy, teraz) => {
-    const V = litry(z), c = cele(z), w = przepis(z, 100), o = ostatnie(wpisy), kar = karmienie(z);
-    const Cin = w.no3 || 0, ECin = w.ec ?? (w.brak ? c.ec : null), pr = przyrost(z, wpisy, Cin), g = pr ? pr.g : null;
+    const V = litry(z), c = cele(z), o = ostatnie(wpisy), kar = karmienie(z);
     const swieze = (k, d) => o[k] && teraz - o[k].t <= d * DZIEN ? o[k].v : null;
     const ph = o.ph?.v ?? null, nh4 = swieze('nh4', 7), no2 = swieze('no2', 7), t = o.temp?.v ?? c.temp;
+    // Kwaśna woda i niepewny NH₄: duża podmiana podniosłaby pH i uwolniła NH₃
+    const kwas = jest(ph) && ph < 6.5 && !c.p.odlow && (nh4 === null || nh4 > NH4_ZERO)
+      ? nh4 === null ? 'Woda jest kwaśna, a nie ma świeżego pomiaru NH₄. Duża podmiana mogłaby podnieść pH i uwolnić toksyczny amoniak.'
+        : 'W kwaśnej wodzie jest NH₄. Duża podmiana mogłaby podnieść pH i uwolnić toksyczny amoniak.' : null;
+    // Wtedy przepis z czystych składników jest bez sody, bo podniosłaby pH
+    let w = przepis(z, 100), zw = z, bezSody = false;
+    if (kwas && (z.metoda === 'dom' || z.metoda === 'zwiazki') && !w.brak && w.kh > 0) {
+      const z0 = { ...z, cele: { ...z.cele, kh: 0 } }, w0 = przepis(z0, 100);
+      if (!w0.brak && w0.kh < w.kh) { w = w0; zw = z0; bezSody = true; }
+    }
+    const Cin = w.no3 || 0, ECin = w.ec ?? (w.brak ? c.ec : null), pr = przyrost(z, wpisy, Cin), g = pr ? pr.g : null;
     const nh3 = jest(nh4) && jest(ph) ? nh4 * udzialNH3(ph, t) : null;
     const xmax = c.p.odlow ? 0.25 : 0.5;
 
@@ -297,10 +307,6 @@ const Silnik = (() => {
       niewykonalne = !n;
     } else { zrodlo = 'start'; baza = start(z); niewykonalne = c.no3 <= Cin; }
 
-    // Kwaśna woda i niepewny NH₄: duża podmiana podniosłaby pH i uwolniła NH₃
-    const kwas = jest(ph) && ph < 6.5 && !c.p.odlow && (nh4 === null || nh4 > NH4_ZERO)
-      ? nh4 === null ? 'Woda jest kwaśna, a nie ma świeżego pomiaru NH₄. Duża podmiana mogłaby podnieść pH i uwolnić toksyczny amoniak.'
-        : 'W kwaśnej wodzie jest NH₄. Duża podmiana mogłaby podnieść pH i uwolnić toksyczny amoniak.' : null;
     const alarm = (jest(nh4) && nh4 >= 1) || (jest(nh3) && nh3 >= 0.02) || (jest(no2) && no2 > NO2_ZERO);
     const s = { Cmax: c.no3, Cin, ECin, g, xmax, baza, kwas, alarm };
 
@@ -323,7 +329,7 @@ const Silnik = (() => {
     // ile pokarmu udźwignie podmiana 50% co 2 dni (odłów: 25% co 2 dni)
     const gmax = (xmax / 2) * Math.max(0, c.no3 - Cin), naGram = kar.g ? kar.no3 / kar.g : 0;
     const gKar = g ?? kar.no3, karmMax = kar.g && gKar > 0 ? (g !== null ? (kar.g * gmax) / g : gmax / naGram) : null;
-    return { V, l, x: kr.x, n: kr.n, termin, zrodlo, powod: kr.powod, uciety: kr.uciety, niewykonalne, kwas, alarm, g, gKarm: kar.no3, C, EC, ECin, Cin, nh3, ost, karmMax, s, po: { ec: jest(EC) && jest(ECin) ? poPodmianie(EC, ECin, kr.x) : null, no3: jest(C) ? poPodmianie(C, Cin, kr.x) : null } };
+    return { V, l, zw, bezSody, x: kr.x, n: kr.n, termin, zrodlo, powod: kr.powod, uciety: kr.uciety, niewykonalne, kwas, alarm, g, gKarm: kar.no3, C, EC, ECin, Cin, nh3, ost, karmMax, s, po: { ec: jest(EC) && jest(ECin) ? poPodmianie(EC, ECin, kr.x) : null, no3: jest(C) ? poPodmianie(C, Cin, kr.x) : null } };
   };
 
   // Prognoza: te same reguły powtarzane w kolejnych dniach. zwyczaj = {x, n} do porównania.

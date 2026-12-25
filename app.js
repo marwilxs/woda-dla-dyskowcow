@@ -370,6 +370,7 @@ async function startKonta() {
     stan('Brak połączenia'); $('#laduje').innerHTML = '<p>Nie mogę połączyć się z Twoim kontem. Sprawdź internet i odśwież stronę.</p>'; return;
   }
   chmura.naBlad(blad); $('#konto').hidden = false; rysuj();
+  try { await chmura.dokonczLogowanie(); } catch { info('Nie udało się zalogować. Spróbuj ponownie.'); }
   chmura.naKonto(k => {
     if (konto) return; // po wylogowaniu strona się przeładowuje
     if (!k) { if (st.zrodlo !== 'lokalnie') zLokalnych(); return; }

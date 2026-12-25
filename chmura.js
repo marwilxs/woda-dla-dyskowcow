@@ -1,12 +1,12 @@
 // Logowanie Google i dane w Firestore: akwaria/<id użytkownika>/zbiorniki oraz /wpisy.
 import { firebaseConfig, googleClientId } from './config.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
-import { getAuth, GoogleAuthProvider, OAuthProvider, signInWithPopup, signInWithCredential, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
+import { getAuth, GoogleAuthProvider, OAuthProvider, signInWithPopup, signInWithCredential, onAuthStateChanged, signOut, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, limit, waitForPendingWrites, terminate, clearIndexedDbPersistence } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
 
 // Własna nazwa aplikacji oddziela logowanie od innych aplikacji pod tym samym adresem github.io.
 const app = initializeApp(firebaseConfig, 'woda');
-const auth = getAuth(app);
+const auth = getAuth(app); auth.languageCode = 'pl';
 const fs = initializeFirestore(app, { ignoreUndefinedProperties: true, localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 const poczekaj = ms => new Promise(ok => setTimeout(() => ok('czeka'), ms));
 
@@ -48,6 +48,10 @@ export async function dokonczLogowanie() {
   return true;
 }
 export const zaloguj = () => { if (zIkony()) return przejdzDoGoogle(); const g = new GoogleAuthProvider(); g.setCustomParameters({ prompt: 'select_account' }); return signInWithPopup(auth, g); };
+// Konto z adresem e-mail i hasłem. Hasło trafia tylko do Firebase, aplikacja go nie zapisuje.
+export const zalogujMailem = (mail, haslo) => signInWithEmailAndPassword(auth, mail, haslo);
+export async function zalozKonto(mail, haslo) { const { user } = await createUserWithEmailAndPassword(auth, mail, haslo); await sendEmailVerification(user).catch(() => {}); }
+export const przypomnijHaslo = mail => sendPasswordResetEmail(auth, mail);
 // Zwraca false, gdy są niewysłane zapisy. Po wylogowaniu usuwa kopię danych z tego urządzenia.
 export async function wyloguj() {
   if ((await Promise.race([waitForPendingWrites(fs), poczekaj(4000)])) === 'czeka') return false;

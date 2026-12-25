@@ -283,7 +283,10 @@ document.addEventListener('click', async e => {
   const potw = () => { if (pewne === b) return true; pewne = b; b.dataset.byl = b.textContent; b.textContent = 'Na pewno?'; setTimeout(() => { if (pewne === b) { b.textContent = b.dataset.byl; pewne = null; } }, 4000); return false; };
   if (a === 'nowe') oknoNazwy(true);
   if (a === 'do') document.getElementById(b.dataset.do).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
-  if (a === 'zaloguj') zalogujSie();
+  if (a === 'zaloguj') oknoKonta('wejdz');
+  if (a === 'google') zalogujSie();
+  if (a === 'tryb') oknoKonta(b.dataset.tryb);
+  if (a === 'zamknij-konto') $('#dlgk').close();
   if (a === 'wyloguj') wylogujSie();
   if (a === 'przenies') przenies();
   if (a === 'nazwij') oknoNazwy(false);
@@ -351,11 +354,33 @@ async function przenies() {
     localStorage.removeItem('dyskowce-dane'); $('#przenies').hidden = true; info('Akwaria są na Twoim koncie.');
   } catch (e) { blad(e); }
 }
+// Okno logowania: wejdz = logowanie, nowe = zakładanie konta, haslo = nowe hasło
+const TRYBY = { wejdz: ['Zaloguj się', 'Zaloguj się e-mailem'], nowe: ['Załóż konto', 'Załóż konto'], haslo: ['Ustaw nowe hasło', 'Wyślij link'] };
+let tryb = 'wejdz';
+function oknoKonta(t) {
+  if (!chmura) return info('Logowanie wymaga internetu. Odśwież stronę i spróbuj ponownie.');
+  tryb = t; $('#k-t').textContent = TRYBY[t][0]; $('#k-ok').textContent = TRYBY[t][1]; $('#k-blad').textContent = '';
+  const h = $('#k-haslo'); $('#k-haslo-pole').hidden = h.disabled = t === 'haslo'; h.minLength = t === 'nowe' ? 8 : 0; h.autocomplete = t === 'nowe' ? 'new-password' : 'current-password'; $('#k-min').hidden = t !== 'nowe';
+  $('#k-google').hidden = t === 'haslo'; $('#k-opis').hidden = t !== 'haslo';
+  for (const e of $$('#dlgk [data-a=tryb]')) e.hidden = e.dataset.tryb === t || (t === 'nowe' && e.dataset.tryb === 'haslo');
+  if (!$('#dlgk').open) $('#dlgk').showModal();
+}
+const ZLE_DANE = 'Zły e-mail lub hasło. Jeśli wcześniej logowałeś się kontem Google, użyj przycisku Google.';
+const BLEDY = { 'invalid-credential': ZLE_DANE, 'wrong-password': ZLE_DANE, 'user-not-found': ZLE_DANE, 'email-already-in-use': 'Konto z tym adresem już istnieje. Zaloguj się, użyj przycisku Google albo ustaw nowe hasło.', 'invalid-email': 'Sprawdź adres e-mail.', 'weak-password': 'Hasło jest za słabe. Wpisz co najmniej 8 znaków.', 'too-many-requests': 'Za dużo prób. Odczekaj kilka minut albo ustaw nowe hasło.', 'network-request-failed': 'Brak połączenia z internetem.', 'operation-not-allowed': 'Logowanie e-mailem nie jest jeszcze włączone.' };
+$('#fk').addEventListener('submit', async e => {
+  e.preventDefault(); const mail = $('#k-mail').value.trim(), haslo = $('#k-haslo').value, t = tryb; $('#k-ok').disabled = true; $('#k-blad').textContent = '';
+  try {
+    if (t === 'haslo') { await chmura.przypomnijHaslo(mail).catch(x => { if (x?.code !== 'auth/user-not-found') throw x; }); $('#dlgk').close(); info('Jeśli jest konto z tym adresem, wysłaliśmy link. Sprawdź też spam.'); }
+    else { await (t === 'nowe' ? chmura.zalozKonto(mail, haslo) : chmura.zalogujMailem(mail, haslo)); $('#dlgk').close(); if (t === 'nowe') info('Konto założone. Potwierdź adres w wiadomości, którą wysłaliśmy.'); }
+  } catch (x) { $('#k-blad').textContent = BLEDY[String(x?.code).replace('auth/', '')] || 'Nie udało się. Spróbuj ponownie.'; }
+  $('#k-ok').disabled = false;
+});
+$('#dlgk').addEventListener('close', () => ($('#k-haslo').value = ''));
 async function zalogujSie() {
   if (!chmura) return info('Logowanie wymaga internetu. Odśwież stronę i spróbuj ponownie.');
-  try { await chmura.zaloguj(); } catch (e) {
+  try { await chmura.zaloguj(); $('#dlgk').close(); } catch (e) {
     if (/popup-closed|cancelled-popup/.test(e?.code)) return;
-    info(e?.code === 'auth/popup-blocked' ? 'Przeglądarka zablokowała okno logowania. Zezwól na wyskakujące okna.' : e?.code === 'auth/unauthorized-domain' ? 'Ten adres nie jest jeszcze dopuszczony do logowania w Firebase.' : 'Nie udało się zalogować. Spróbuj ponownie.');
+    $('#k-blad').textContent = e?.code === 'auth/popup-blocked' ? 'Przeglądarka zablokowała okno logowania. Zezwól na wyskakujące okna.' : e?.code === 'auth/unauthorized-domain' ? 'Ten adres nie jest jeszcze dopuszczony do logowania w Firebase.' : 'Nie udało się zalogować. Spróbuj ponownie.';
   }
 }
 async function wylogujSie() {

@@ -14,11 +14,11 @@ Uwagi i dyskusja: [forum.pkmd.pl](https://forum.pkmd.pl/). Logo PKMD należy do 
 
 Otwórz `index.html` w przeglądarce. Nie ma instalacji ani kroku budowania. Na serwerze (np. GitHub Pages) wystarczy wgrać wszystkie pliki.
 
-Bez logowania dane zapisują się tylko w danej przeglądarce. Po zalogowaniu kontem Google są w Firebase i widać je na każdym urządzeniu. Każdy użytkownik ma dostęp tylko do własnych akwariów. Właściciel projektu Firebase widzi wszystkie dane w konsoli.
+Bez logowania dane zapisują się tylko w danej przeglądarce. Po zalogowaniu kontem Google albo e-mailem i hasłem są w Firebase i widać je na każdym urządzeniu. Każdy użytkownik ma dostęp tylko do własnych akwariów. Właściciel projektu Firebase widzi wszystkie dane w konsoli.
 
 ## Baza danych
 
-1. W [konsoli Firebase](https://console.firebase.google.com) załóż projekt, włącz logowanie Google i utwórz bazę Firestore.
+1. W [konsoli Firebase](https://console.firebase.google.com) załóż projekt, włącz logowanie Google oraz Email/Password i utwórz bazę Firestore.
 2. Wklej zawartość `firestore.rules` w zakładce Rules i opublikuj. Powtórz to po każdej zmianie tego pliku.
 3. Dodaj aplikację webową i wpisz jej konfigurację do `config.js`. Te wartości są publiczne, danych pilnują reguły.
 4. Dodaj adres strony do dozwolonych domen logowania.
@@ -30,7 +30,7 @@ Bez logowania dane zapisują się tylko w danej przeglądarce. Po zalogowaniu ko
 | `silnik.js` | wzory, profile i progi, bez dostępu do strony |
 | `baza.js` | baza wiedzy ze źródłami |
 | `app.js` | ekran, formularze, wykresy i zapis |
-| `chmura.js` | logowanie Google i zapis w Firestore |
+| `chmura.js` | logowanie i zapis w Firestore |
 | `config.js` | konfiguracja Firebase, `null` wyłącza logowanie |
 | `firestore.rules` | reguły dostępu do bazy |
 | `index.html` | układ i style |

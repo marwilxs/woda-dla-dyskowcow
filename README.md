@@ -7,6 +7,7 @@ Aplikacja w przeglądarce dla akwariów z dyskowcami: kalkulator podmian wody, d
 - białko i azot liczone z rodzaju pokarmu
 - dolewka i parowanie, prognoza KH, toksyczny NH₃ z pH i temperatury
 - lista pomiarów do zrobienia i ostrzeżenia
+- lokalizacje i wspólne akwaria: zaproszenia kodem, edycja albo podgląd raportu
 - przełącznik „Ogranicz glony”: światło, fosforany, niższy cel azotanów i dziennik glonów
 
 Uwagi i dyskusja: [forum.pkmd.pl](https://forum.pkmd.pl/). Logo PKMD należy do [Polskiego Klubu Miłośników Dyskowców](https://pkmd.pl/).
@@ -15,7 +16,7 @@ Uwagi i dyskusja: [forum.pkmd.pl](https://forum.pkmd.pl/). Logo PKMD należy do 
 
 Otwórz `index.html` w przeglądarce. Nie ma instalacji ani kroku budowania. Na serwerze (np. GitHub Pages) wystarczy wgrać wszystkie pliki.
 
-Bez logowania dane zapisują się tylko w danej przeglądarce. Po zalogowaniu kontem Google albo e-mailem i hasłem są w Firebase i widać je na każdym urządzeniu. Każdy użytkownik ma dostęp tylko do własnych akwariów. Właściciel projektu Firebase widzi wszystkie dane w konsoli.
+Bez logowania dane zapisują się tylko w danej przeglądarce. Po zalogowaniu kontem Google albo e-mailem i hasłem są w Firebase i widać je na każdym urządzeniu. Każdy użytkownik ma dostęp do własnych akwariów i do tych, do których zaprosił go właściciel. Właściciel projektu Firebase widzi wszystkie dane w konsoli.
 
 ## Baza danych
 
@@ -23,6 +24,16 @@ Bez logowania dane zapisują się tylko w danej przeglądarce. Po zalogowaniu ko
 2. Wklej zawartość `firestore.rules` w zakładce Rules i opublikuj. Powtórz to po każdej zmianie tego pliku.
 3. Dodaj aplikację webową i wpisz jej konfigurację do `config.js`. Te wartości są publiczne, danych pilnują reguły.
 4. Dodaj adres strony do dozwolonych domen logowania.
+
+| Ścieżka | Co zawiera |
+| --- | --- |
+| `akwaria/{właściciel}/zbiorniki` | akwaria; pola `lok` i `lokN` to lokalizacja, bez nich „Dom” |
+| `akwaria/{właściciel}/wpisy` | pomiary, podmiany i serwis; `aq` wskazuje akwarium, `kto` autora |
+| `akwaria/{właściciel}/osoby/{osoba}` | uprawnienia zaproszonej osoby: `lok` (role), `akw` (może oglądać), `edy` (może zapisywać) |
+| `akwaria/{osoba}/dostepy/{właściciel}` | czyje akwaria ta osoba widzi |
+| `zaproszenia/{kod}` | jednorazowe kody |
+
+Wspólne akwaria nie są kopiowane, zawsze leżą u właściciela.
 
 ## Pliki
 

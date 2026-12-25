@@ -1,8 +1,9 @@
-// Logowanie Google i dane w Firestore: akwaria/<id użytkownika>/zbiorniki oraz /wpisy.
+// Logowanie Google i dane w Firestore: akwaria/<id właściciela>/zbiorniki oraz /wpisy.
+// Wspólne akwaria: /osoby (kto ma dostęp), /dostepy (czyje akwaria widzę) i zaproszenia/<kod>. Pilnuje tego firestore.rules.
 import { firebaseConfig, googleClientId } from './config.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, OAuthProvider, signInWithPopup, signInWithCredential, onAuthStateChanged, signOut, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, limit, waitForPendingWrites, terminate, clearIndexedDbPersistence } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, orderBy, limit, getDocFromServer, writeBatch, Timestamp, waitForPendingWrites, terminate, clearIndexedDbPersistence } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
 
 // Własna nazwa aplikacji oddziela logowanie od innych aplikacji pod tym samym adresem github.io.
 const app = initializeApp(firebaseConfig, 'woda');
@@ -18,14 +19,42 @@ const kolekcja = (uid, nazwa) => {
   const k = collection(fs, 'akwaria', uid, nazwa);
   const sluchaj = q => (dalej, blad) => onSnapshot(q, { includeMetadataChanges: true }, dalej, blad);
   return {
-    doc: id => ({ set: d => zapis(setDoc(doc(k, id), d)), update: d => zapis(updateDoc(doc(k, id), d)), delete: () => zapis(deleteDoc(doc(k, id))) }),
+    doc: id => ({ set: d => zapis(setDoc(doc(k, id), d)), update: d => zapis(updateDoc(doc(k, id), d)), delete: () => zapis(deleteDoc(doc(k, id))), onSnapshot: sluchaj(doc(k, id)) }),
+    gdzie: (pole, v) => ({ onSnapshot: sluchaj(query(k, where(pole, '==', v))) }),
     onSnapshot: sluchaj(k),
     orderBy: (pole, kier) => ({ limit: n => ({ onSnapshot: sluchaj(query(k, orderBy(pole, kier), limit(n))) }) }),
   };
 };
 
 export const naBlad = f => { poBledzie = f; };
-export const naKonto = f => onAuthStateChanged(auth, u => f(u && !u.isAnonymous ? { nazwa: u.email || u.displayName || 'konto Google', zb: kolekcja(u.uid, 'zbiorniki'), wp: kolekcja(u.uid, 'wpisy') } : null));
+export const naKonto = f => onAuthStateChanged(auth, u => f(u && !u.isAnonymous ? { uid: u.uid, imie: (u.displayName || '').split(' ')[0], nazwa: u.email || u.displayName || 'konto Google', zb: kolekcja(u.uid, 'zbiorniki'), wp: kolekcja(u.uid, 'wpisy'), osoby: kolekcja(u.uid, 'osoby'), dostepy: kolekcja(u.uid, 'dostepy') } : null));
+
+// ── Wspólne akwaria ─────────────────────────────────────────
+export const cudze = wl => ({ zb: kolekcja(wl, 'zbiorniki'), wp: kolekcja(wl, 'wpisy'), osoby: kolekcja(wl, 'osoby') });
+const zaproszenie = kod => doc(fs, 'zaproszenia', kod);
+export const sluchajZaproszen = (dalej, blad) => onSnapshot(query(collection(fs, 'zaproszenia'), where('wl', '==', auth.currentUser.uid)), s => dalej(s.docs.map(d => ({ ...d.data(), kod: d.id, do: d.data().do.toMillis() }))), blad);
+const ZNAKI = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 32 znaki bez mylących 0, O, 1, I
+// Kod jest jednorazowy i ważny 7 dni. Czeka na serwer, bo bez internetu nikt by go nie użył.
+export async function zapros(z) {
+  const kod = [...crypto.getRandomValues(new Uint8Array(8))].map(b => ZNAKI[b % 32]).join('');
+  const p = setDoc(zaproszenie(kod), { ...z, wl: auth.currentUser.uid, do: Timestamp.fromMillis(Date.now() + 7 * 864e5) });
+  if ((await Promise.race([p, poczekaj(9000)])) === 'czeka') { p.then(() => deleteDoc(zaproszenie(kod))).catch(() => {}); throw new Error('offline'); }
+  return kod;
+}
+export const usunZaproszenie = kod => zapis(deleteDoc(zaproszenie(kod)));
+// Zwraca id właściciela. Błędy z polem powod: brak, wlasny, zuzyty, stary, mam.
+export async function dolacz(kod, nazwa) {
+  const u = auth.currentUser, zle = powod => { throw Object.assign(new Error(powod), { powod }); };
+  if (!kod) zle('brak');
+  const s = await getDocFromServer(zaproszenie(kod)); if (!s.exists()) zle('brak');
+  const z = s.data(); if (z.wl === u.uid) zle('wlasny'); if (z.uzyl) zle('zuzyty'); if (z.do.toMillis() < Date.now()) zle('stary');
+  const moj = doc(fs, 'akwaria', z.wl, 'osoby', u.uid), byl = (await getDocFromServer(moj)).data(); if (byl && z.lok in byl.lok) zle('mam');
+  const razem = k => [...new Set([...(byl?.[k] || []), ...z[k]])], b = writeBatch(fs);
+  b.set(moj, { kod, nazwa, mail: u.email, wlN: z.wlN, lok: { ...byl?.lok, [z.lok]: z.rola }, akw: razem('akw'), edy: razem('edy'), utw: Date.now() });
+  b.update(zaproszenie(kod), { uzyl: u.uid });
+  b.set(doc(fs, 'akwaria', u.uid, 'dostepy', z.wl), { utw: Date.now() });
+  await b.commit(); return z.wl;
+}
 
 // Aplikacja otwarta z ikony na ekranie telefonu nie dostaje odpowiedzi z okna logowania Firebase
 // („missing initial state”), więc tam cała strona przechodzi do Google i wraca z tokenem w adresie.

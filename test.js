@@ -40,8 +40,12 @@ let q=S.plan(on,[s(4,{po4:.2}),s(0,{po4:.8,...dobra})],T);bl(q.gP,.15,.001,'przy
 q=S.plan(on,[s(4,{po4:0}),s(0,{po4:4,...dobra})],T);A(q.po4Nierealne);const w0=S.plan(M,[s(0,dobra)],T);A.deepEqual([q.x,q.n],[w0.x,w0.n]);
 A(S.plan({...on,metoda:'samkran',kranEC:300,kranNO3:15},[s(0,dobra)],T).glonyWoda);
 const g=S.glony(on,l,T);A(/Skróć światło z 10 do 6/.test(g.rady[0].tytul));A(!S.glony({...on,profil:'mlode'},[s(0,{no3:30,...dobra})],T).rady.some(r=>/pokarm/.test(r.tytul)));A(S.glony(on,[s(0,{no3:2,...dobra})],T).rady.some(r=>/niżej nie schodź/.test(r.tytul)));n+=9}
+// raport stanu: cele, nieaktualne wyniki, ogólna ocena
+{const x={...M,ile:4,pokarmy:[{typ:'granulat',jak:'g',g:2}]},d={typ:'pomiar',ph:7,nh4:0,no2:0,no3:10,kh:3,temp:28.5,ec:300},st=(o,z=x)=>S.raport(z,[{t:T,...d,...o}],T).stan,w=(k,z=x)=>S.raport(z,[{t:T,...d}],T).wiersze.find(q=>q.k===k);
+A.equal(st({}),'ok');A.equal(st({no2:.2}),'alarm');A.equal(st({no3:30}),'uwaga');A.equal(S.raport(x,[],T).stan,'brak');A.equal(S.raport(x,[{t:T-90*D,...d}],T).stan,'brak');A(S.raport(x,[{t:T-90*D,...d}],T).wiersze.every(q=>q.v===null||q.stary));
+A.deepEqual(w('no3').cel,[0,20]);A.deepEqual(w('no3',{...x,glony:{on:true}}).cel,[0,10]);A.deepEqual(w('ec',{...x,cele:{ec:200}}).cel,[200,200]);A(!w('po4')&&w('po4',{...x,glony:{on:true}}));n+=10}
 // puste i skrajne dane nie dają NaN
-for(const z of [{},{profil:'heckel'},{...M,metoda:'samkran'},{...M,pokarmy:[],ile:0},{...M,mineral:null}]){const p=S.plan(z,[],T);JSON.stringify(p,(k,v)=>{if(typeof v==='number')A(isFinite(v),k+' '+v);return v});S.ostrzezenia(z,[],T);S.prognoza(p,14,{x:.1,n:2.5});S.harmonogram(z,[],T);S.filtracja(z);n++}
+for(const z of [{},{profil:'heckel'},{...M,metoda:'samkran'},{...M,pokarmy:[],ile:0},{...M,mineral:null}]){const p=S.plan(z,[],T);JSON.stringify(p,(k,v)=>{if(typeof v==='number')A(isFinite(v),k+' '+v);return v});S.ostrzezenia(z,[],T);S.prognoza(p,14,{x:.1,n:2.5});S.harmonogram(z,[],T);S.filtracja(z);S.raport(z,[],T);n++}
 // kostka i składniki z domu
 bl(S.gramy({jak:'kostka',dl:3,szer:2,h:1,szt:2}),12.6,.001,'kostka');
 {const D0={profil:'dorosle',metoda:'dom',roEC:10},d=(q,x={})=>S.przepis({...D0,...x,zapasy:q},100),il=(w,t)=>w.skladniki.find(s=>s.co.includes(t))?.ile??0;

@@ -2,6 +2,16 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 2.0 (25 grudnia 2026)
+
+- wspólne akwaria: kilka osób, każda na swoim koncie, opiekuje się tym samym zbiornikiem
+- lokalizacje, na przykład Dom i Biuro; dotychczasowe akwaria są w lokalizacji „Dom”, a ich danych nikt nie przenosił
+- zaproszenie jednorazowym kodem ważnym 7 dni, z prawem edycji albo podglądu
+- raport stanu: obecne parametry, cele, ostrzeżenia, najbliższa podmiana i ostatnie wpisy, także do druku
+- w dzienniku wspólnego akwarium widać, kto dodał wpis, a przy podmianie jest uwaga, gdy ktoś już ją dziś zapisał
+- lista składników „To, co mam w domu” jest wspólna dla akwariów w lokalizacji
+- nowe reguły bazy; bez ich opublikowania działa wszystko oprócz udostępniania
+
 ## 1.4 (25 grudnia 2026)
 
 - przełącznik „Ogranicz glony” dla każdego akwarium: niższy cel NO₃, cel PO₄ i lista zadań w zakładce Dziś; wyłączony nie zmienia niczego w planie

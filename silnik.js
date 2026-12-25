@@ -478,6 +478,16 @@ const Silnik = (() => {
     return { rady: rady.sort((a, b) => r[a.stan] - r[b.stan]), plan: p, bez, oceny, ocenPora: !oceny[0] || teraz - oceny[0].t >= GLONY.dni * DZIEN, dnoPora };
   };
 
-  return { GLONY, RODZAJE, OCENY, MOC, glony, bezGlonow, DZIEN, PROFILE, MINERALY, POKARMY, OSLONY, WYSTROJE, METODY, SKLADNIKI, KSZTALTY, POLA, HARMONOGRAM, jest, brutto, powierzchnia, litry, cele, obsada, gramy, bialko, karmienie, udzialNH3, poPodmianie, parowanieWzor, parowanie, przepis, ostatnie, przyrost, dojrzalosc, harmonogram, plan, prognoza, filtracja, ocena, ostrzezenia };
+  // ── Raport: obecne parametry, cele i ogólny stan ──────────
+  const raport = (z, wpisy, teraz) => {
+    const o = ostatnie(wpisy), p = plan(z, wpisy, teraz), c = cele(p.zef), wl = z.cele || {}, h = harmonogram(z, wpisy, teraz), ostrz = ostrzezenia(z, wpisy, teraz);
+    const cel = { temp: jest(wl.temp) ? [wl.temp, wl.temp] : c.p.temp, ec: jest(wl.ec) ? [wl.ec, wl.ec] : c.p.ec, ph: c.p.ph, nh4: [0, 0], no2: [0, 0], no3: [0, p.limit], kh: jest(wl.kh) ? [wl.kh, wl.kh] : c.p.kh, gh: jest(wl.gh) ? [wl.gh, wl.gh] : c.p.gh, ...(c.po4 ? { po4: [0, c.po4] } : {}) };
+    // Wynik jest nieaktualny, gdy minęły dwa terminy z harmonogramu
+    const wiersze = Object.entries(cel).map(([k, r]) => { const q = o[k], co = h.lista.find(x => x.k === k)?.co ?? 30; return { k, cel: r, v: q ? q.v : null, t: q?.t ?? null, ocena: q ? ocena(k, q.v, p.zef) : null, stary: !!q && teraz - q.t > Math.max(2 * co, 3) * DZIEN }; });
+    const mam = k => { const w = wiersze.find(x => x.k === k); return w.v !== null && !w.stary; }, jestOc = r => ostrz.some(x => x.poz === r) || wiersze.some(x => x.ocena === r && !x.stary);
+    return { plan: p, wiersze, ostrz, stan: jestOc('alarm') ? 'alarm' : !['nh4', 'no2', 'no3', 'ph'].every(mam) ? 'brak' : jestOc('uwaga') ? 'uwaga' : 'ok' };
+  };
+
+  return { raport, GLONY, RODZAJE, OCENY, MOC, glony, bezGlonow, DZIEN, PROFILE, MINERALY, POKARMY, OSLONY, WYSTROJE, METODY, SKLADNIKI, KSZTALTY, POLA, HARMONOGRAM, jest, brutto, powierzchnia, litry, cele, obsada, gramy, bialko, karmienie, udzialNH3, poPodmianie, parowanieWzor, parowanie, przepis, ostatnie, przyrost, dojrzalosc, harmonogram, plan, prognoza, filtracja, ocena, ostrzezenia };
 })();
 if (typeof module !== 'undefined') module.exports = Silnik;

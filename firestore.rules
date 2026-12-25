@@ -1,16 +1,80 @@
 rules_version = '2';
 // Reguły bazy. Po zmianie trzeba je też opublikować w konsoli Firebase.
+//
+// Akwaria i wpisy leżą zawsze u właściciela: akwaria/<id właściciela>/zbiorniki oraz /wpisy.
+// Zaproszona osoba ma u niego jeden dokument osoby/<jej id> z listami akwariów:
+//   akw = wolno oglądać, edy = wolno też zapisywać.
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Każdy czyta i zapisuje tylko własne akwaria. Reszta bazy jest zamknięta.
-    match /akwaria/{uid}/{zbior}/{id} {
-      function wlasne() {
-        return request.auth != null && request.auth.uid == uid
-               && request.auth.token.firebase.sign_in_provider != 'anonymous'
-               && zbior in ['zbiorniki', 'wpisy'];
+    function konto() { return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
+    function ja() { return request.auth.uid; }
+    function nowy() { return request.resource.data; }
+    function male() { return nowy().size() <= 60; }
+    function zmienione() { return nowy().diff(resource.data).affectedKeys(); }
+
+    match /akwaria/{uid} {
+      function wlasne() { return konto() && ja() == uid; }
+      function dostep() { return get(/databases/$(database)/documents/akwaria/$(uid)/osoby/$(ja())).data; }
+      function widzi(aq) { return konto() && aq in dostep().akw; }
+      function edytuje(aq) { return konto() && aq in dostep().edy; }
+
+      match /zbiorniki/{id} {
+        allow read, delete: if wlasne();
+        allow create, update: if wlasne() && male();
+        allow get: if widzi(id);
+        // Lokalizacja decyduje o tym, kto ma dostęp, więc zmienia ją tylko właściciel.
+        allow update: if edytuje(id) && male() && !zmienione().hasAny(['lok', 'lokN', 'utw']);
       }
-      allow read, delete: if wlasne();
-      allow create, update: if wlasne() && request.resource.data.size() <= 60;
+
+      match /wpisy/{id} {
+        allow read, delete: if wlasne();
+        allow create, update: if wlasne() && male();
+        allow read: if widzi(resource.data.aq);
+        allow create: if edytuje(nowy().aq) && male() && nowy().kto == ja();
+        allow update: if edytuje(resource.data.aq) && male() && !zmienione().hasAny(['aq', 'kto', 'ktoN']);
+        allow delete: if edytuje(resource.data.aq) && resource.data.get('kto', '') == ja();
+      }
+
+      // Kto ma dostęp. Zmienia to właściciel, a zaproszona osoba dopisuje się sama ważnym kodem.
+      match /osoby/{os} {
+        function sciezka() { return /databases/$(database)/documents/zaproszenia/$(nowy().kod); }
+        function kod() { return get(sciezka()).data; }
+        function zKodu() {
+          return konto() && ja() == os && os != uid && male()
+                 && kod().wl == uid && !('uzyl' in kod()) && request.time < kod().do
+                 && getAfter(sciezka()).data.uzyl == os
+                 && nowy().keys().hasOnly(['kod', 'nazwa', 'mail', 'wlN', 'lok', 'akw', 'edy', 'utw'])
+                 && nowy().nazwa is string && nowy().nazwa.size() <= 40
+                 && nowy().mail == request.auth.token.email && nowy().wlN == kod().wlN
+                 && nowy().lok[kod().lok] == kod().rola;
+        }
+        allow read, delete: if wlasne();
+        allow create, update: if wlasne() && male();
+        allow get, delete: if konto() && ja() == os;
+        allow create: if zKodu() && nowy().lok.keys().hasOnly([kod().lok])
+                      && nowy().akw == kod().akw && nowy().edy == kod().edy;
+        allow update: if zKodu() && !(kod().lok in resource.data.lok)
+                      && nowy().lok.diff(resource.data.lok).affectedKeys().hasOnly([kod().lok])
+                      && nowy().akw.toSet() == resource.data.akw.toSet().union(kod().akw.toSet())
+                      && nowy().edy.toSet() == resource.data.edy.toSet().union(kod().edy.toSet());
+      }
+
+      // Czyje akwaria zostały mi udostępnione
+      match /dostepy/{id} {
+        allow read, delete: if wlasne();
+        allow create, update: if wlasne() && male();
+      }
+    }
+
+    // Jednorazowe kody zaproszeń, ważne najwyżej 7 dni. Listę widzi tylko właściciel.
+    match /zaproszenia/{kod} {
+      allow get: if konto();
+      allow list, delete: if konto() && resource.data.wl == ja();
+      allow create: if konto() && nowy().wl == ja() && male() && kod.size() >= 8 && !('uzyl' in nowy())
+                    && nowy().rola in ['edycja', 'podglad'] && nowy().akw is list && nowy().edy is list
+                    && nowy().do < request.time + duration.value(8, 'd');
+      allow update: if konto() && resource.data.wl != ja() && !('uzyl' in resource.data) && request.time < resource.data.do
+                    && zmienione().hasOnly(['uzyl']) && nowy().uzyl == ja();
     }
   }
 }

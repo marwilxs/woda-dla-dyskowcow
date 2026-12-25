@@ -331,6 +331,28 @@ function rysuj() {
 addEventListener('hashchange', rysuj);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#dlg').open && ostWidok === 'dzis') rysuj(); });
 
+// Nowa wersja: numer czytamy z opublikowanej strony z pominięciem pamięci przeglądarki
+const wersjaZ = t => t.match(/id="wersja">wersja ([\d.]+)</)?.[1];
+const nowsza = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+let strona = null; // treść nowej strony czekającej na wczytanie
+async function aktualizuj(b) {
+  const w = $('#aktual-w'), opis = strona ? 'Wczytaj nową wersję' : 'Sprawdź, czy jest nowa wersja';
+  b.disabled = true; w.textContent = strona ? 'Wczytuję…' : 'Sprawdzam…';
+  try {
+    if (strona) {
+      // odśwież w pamięci przeglądarki wszystkie pliki, żeby stara i nowa wersja się nie zmieszały
+      const pliki = ['./', 'index.html', 'chmura.js', 'config.js', ...[...strona.matchAll(/(?:src|href)="([\w-]+\.(?:js|webp|png|webmanifest))"/g)].map(m => m[1])];
+      const odp = await Promise.all([...new Set(pliki)].map(p => fetch(p, { cache: 'reload' })));
+      if (odp.some(r => !r.ok)) throw new Error('plik');
+      await Promise.race([oproznij(), new Promise(r => setTimeout(r, 3000))]); location.reload(); return;
+    }
+    const r = await fetch('index.html?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('strona');
+    const t = await r.text(), nowa = wersjaZ(t), moja = $('#wersja').textContent.replace('wersja ', ''); if (!nowa) throw new Error('numer');
+    if (nowsza(nowa, moja)) { strona = t; b.textContent = 'Wczytaj nową wersję'; w.textContent = `Jest wersja ${nowa}, masz ${moja}. Najpierw zapisz to, co właśnie wpisujesz.`; } else w.textContent = `Masz najnowszą wersję, ${moja}.`;
+  } catch { b.textContent = opis; w.textContent = 'Nie udało się. Sprawdź połączenie z internetem i spróbuj ponownie.'; }
+  b.disabled = false;
+}
+
 let pewne = null; // przycisk usuwania czekający na drugie kliknięcie
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
@@ -338,6 +360,7 @@ document.addEventListener('click', async e => {
   if (a === 'nowe') oknoNazwy(true);
   if (a === 'do') document.getElementById(b.dataset.do).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   if (a === 'zaloguj') oknoKonta('wejdz');
+  if (a === 'aktual') aktualizuj(b);
   if (a === 'google') zalogujSie();
   if (a === 'tryb') oknoKonta(b.dataset.tryb);
   if (a === 'zamknij-konto') $('#dlgk').close();

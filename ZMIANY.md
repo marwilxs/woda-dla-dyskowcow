@@ -2,6 +2,10 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 1.3 (25 grudnia 2026)
+
+- przycisk w stopce sprawdza, czy jest nowa wersja, i ją wczytuje
+
 ## 1.2 (25 grudnia 2026)
 
 - wybór gotowego akwarium z oferty Diversy i Aquaela oraz starszych modeli narożnych (delta, trio)

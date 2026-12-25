@@ -26,6 +26,19 @@ const wm=[{t:T,typ:'pomiar',ec:1300,ph:5.5,temp:28.5},{t:T-2*D,typ:'pomiar',paro
 {const l=[{t:T,typ:'pomiar',ph:8,nh4:.5,temp:28}];A(S.ostrzezenia(M,l,T)[0].tytul.includes('Toksyczny'))}
 // puste i skrajne dane nie dają NaN
 for(const z of [{},{profil:'heckel'},{...M,metoda:'samkran'},{...M,pokarmy:[],ile:0},{...M,mineral:null}]){const p=S.plan(z,[],T);JSON.stringify(p,(k,v)=>{if(typeof v==='number')A(isFinite(v),k+' '+v);return v});S.ostrzezenia(z,[],T);S.prognoza(p,14,{x:.1,n:2.5});S.harmonogram(z,[],T);S.filtracja(z);n++}
+// kostka i składniki z domu
+bl(S.gramy({jak:'kostka',dl:3,szer:2,h:1,szt:2}),12.6,.001,'kostka');
+{const D0={profil:'dorosle',metoda:'dom',roEC:10},d=(q,x={})=>S.przepis({...D0,...x,zapasy:q},100),il=(w,t)=>w.skladniki.find(s=>s.co.includes(t))?.ile??0;
+let w=d({ro:true,cacl2:true,k2so4:true,mgso4:true,nahco3:true});A(!w.brak&&w.werdykt==='Da się z tego, co masz');bl(il(w,'wapnia'),7.8,.1,'CaCl2');bl(il(w,'magnezu'),4.4,.1,'MgSO4');bl(il(w,'Soda'),6,.1,'soda');bl(w.gh,4,.01,'GH dom');bl(w.kh,2,.01,'KH dom');bl(w.ec,269,3,'EC dom');A(!w.skladniki.some(s=>s.co.includes('potasu')));
+const tw={kranGH:16,kranKH:12,kranEC:600};
+w=d({ro:true,kran:true,mgso4:true},tw);A(!w.brak&&w.kran>10&&w.kran<35,'kranówka zamiast wapnia '+w.kran);bl(il(w,'RO')+il(w,'Kran'),100,.001,'suma wody');
+w=d({ro:true});A.deepEqual(w.zakupy,['nahco3','cacl2']);w=d({ro:true,mgso4:true,nahco3:true});A.deepEqual(w.zakupy,['cacl2']);
+w=d({kran:true},tw);A.deepEqual(w.zakupy,['ro']);w=d({kran:true},{kranGH:4,kranKH:2,kranEC:200});A.equal(w.werdykt,'Da się na samej kranówce');
+w=d({kran:true,ro:true});A(w.bezTestu&&w.zakupy.length);A(d({}).pusto);A(d(undefined).pusto);
+w=d({ro:true,butelka:true,butCa:120,butMg:30,butHCO3:450});A(!w.brak&&il(w,'butelk')>5,'woda butelkowana');
+for(const profil of Object.keys(S.PROFILE)){w=d({ro:true,cacl2:true,mgso4:true,nahco3:true},{profil});A(!w.brak,'zestaw domowy '+profil);const p=S.PROFILE[profil];A(w.ec<=p.ec[1]&&w.ec>=p.ec[0]*.9,profil+' EC '+w.ec)}
+{const t=Date.now();S.plan({...M,metoda:'dom',zapasy:{butelka:true,butCa:10,butMg:2,butHCO3:30}},[],T);A(Date.now()-t<400,'za wolno')}}
+{const P=require('./sponsorzy.js'),fs=require('fs');for(const[k,,u]of P.LISTA)A(fs.existsSync(__dirname+'/logo-'+k+'.webp')&&u.startsWith('https://'));A.equal(P.grzalka(240),'250 W');A.equal(P.grzalka(400),'2 × 200 W');for(const z of[{},M])A(!/NaN|undefined/.test(JSON.stringify(P.polecane(S,z,[]))));n+=4}
 console.log(n,'sprawdzeń OK');
 
 // Numer w stopce musi zgadzać się z najnowszym wpisem w ZMIANY.md

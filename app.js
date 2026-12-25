@@ -27,6 +27,7 @@ const lokalnie = () => pam.set('dyskowce-dane', { zb: st.zb, wp: st.wp });
 const czeka = {}; // zmienione pola akwariów, zapisywane po kolei
 let pisze = false, tZapis;
 const zapiszPola = (id, pola) => { czeka[id] = { ...czeka[id], ...pola }; stan('Zapisuję…'); clearTimeout(tZapis); tZapis = setTimeout(oproznij, 500); };
+addEventListener('pagehide', () => { if (Object.keys(czeka).length) oproznij(); }); // zmiana sprzed chwili nie ginie przy zamknięciu
 async function oproznij() {
   if (pisze) return;
   if (st.zrodlo !== 'db') { for (const k in czeka) delete czeka[k]; stan(lokalnie() ? 'Zapisane w tej przeglądarce' : 'Brak zapisu'); return; }
@@ -71,7 +72,7 @@ const wez = (o, p) => p.split('.').reduce((a, k) => a?.[k], o);
 const pole = (p, l, dop = '', pod = '') => { const id = 'z-' + p.replace(/\./g, '-'); return `<label for="${id}">${l}${dop ? ` <small>${dop}</small>` : ''}<input id="${id}" data-z="${p}" inputmode="decimal" value="${esc(S.jest(wez(z(), p)) ? String(wez(z(), p)).replace('.', ',') : '')}" placeholder="${esc(pod)}"></label>`; };
 const tekst = (p, l, typ = 'text') => `<label for="z-${p.replace(/\./g, '-')}">${l}<input id="z-${p.replace(/\./g, '-')}" data-z="${p}" data-t="t" type="${typ}" value="${esc(wez(z(), p))}" maxlength="200"></label>`;
 const wybor = (p, l, opcje) => `<label for="z-${p.replace(/\./g, '-')}">${l}<select id="z-${p.replace(/\./g, '-')}" data-z="${p}" data-t="t">${opcje.map(([v, n]) => `<option value="${v}"${(wez(z(), p) ?? '') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
-const ptak = (p, l) => `<label class="ptak"><input id="z-${p}" type="checkbox" data-z="${p}" data-t="b"${wez(z(), p) ? ' checked' : ''}>${l}</label>`;
+const ptak = (p, l) => `<label class="ptak"><input id="z-${p.replace(/\./g, '-')}" type="checkbox" data-z="${p}" data-t="b"${wez(z(), p) ? ' checked' : ''}>${l}</label>`;
 const pary = (o, n = x => x.nazwa) => Object.entries(o).map(([k, v]) => [k, n(v)]);
 
 function listaZb() {
@@ -83,19 +84,51 @@ function formularze() {
   $('#fzb').innerHTML = `
   <fieldset><legend>Zbiornik</legend><div class="siatka">${tekst('nazwa', 'Nazwa')}${tekst('start', 'Data założenia', 'date')}${pole('dl', 'Długość', 'cm')}${pole('szer', 'Szerokość', 'cm')}${pole('wys', 'Wysokość', 'cm')}${pole('netto', 'Woda netto', 'l', 'policzę sam')}${wybor('wystroj', 'Rodzaj', pary(S.WYSTROJE, x => x[0]))}${tekst('podloze', 'Podłoże (nazwa, grubość)')}</div><div class="rzad" style="gap:4px 24px;margin-top:10px">${ptak('rosliny', 'Rośliny')}${ptak('drewno', 'Korzenie lub drewno')}${ptak('skaly', 'Skały')}</div><p class="maly2" id="netto-op"></p></fieldset>
   <fieldset><legend>Ryby</legend><div class="siatka">${wybor('profil', 'Jakie dyskowce', pary(S.PROFILE))}${pole('ile', 'Liczba dyskowców')}${pole('dlRyb', 'Średnica ryb', 'cm')}</div><div style="margin-top:14px">${tekst('inne', 'Pozostałe ryby')}</div></fieldset>
-  <fieldset><legend>Pokarm na jeden dzień</legend><p>Białko i azot policzę z rodzaju pokarmu.</p>${(a.pokarmy || []).map((p, i) => `<div class="wiersz">${wybor(`pokarmy.${i}.typ`, 'Pokarm', pary(S.POKARMY))}${p.typ === 'inny' ? pole(`pokarmy.${i}.proc`, 'Białko', '%') : ''}${wybor(`pokarmy.${i}.jak`, 'Porcja', [['g', 'W gramach'], ['krazek', 'Wymiary krążka']])}${p.jak === 'krazek' ? pole(`pokarmy.${i}.d`, 'Średnica', 'cm') + pole(`pokarmy.${i}.h`, 'Grubość', 'cm') + pole(`pokarmy.${i}.szt`, 'Sztuk dziennie') : pole(`pokarmy.${i}.g`, 'Gramów dziennie')}<button class="maly" data-a="usun-el" data-l="pokarmy" data-i="${i}">Usuń</button></div>`).join('')}<button class="maly" data-a="dodaj-el" data-l="pokarmy">Dodaj pokarm</button><p id="karm-op"></p></fieldset>
+  <fieldset><legend>Pokarm na jeden dzień</legend><p>Białko i azot policzę z rodzaju pokarmu.</p>${(a.pokarmy || []).map((p, i) => `<div class="wiersz">${wybor(`pokarmy.${i}.typ`, 'Pokarm', pary(S.POKARMY))}${p.typ === 'inny' ? pole(`pokarmy.${i}.proc`, 'Białko', '%') : ''}${wybor(`pokarmy.${i}.jak`, 'Porcja', [['g', 'W gramach'], ['krazek', 'Krążek'], ['kostka', 'Kostka prostokątna']])}${p.jak === 'kostka' ? pole(`pokarmy.${i}.dl`, 'Długość', 'cm') + pole(`pokarmy.${i}.szer`, 'Szerokość', 'cm') + pole(`pokarmy.${i}.h`, 'Grubość', 'cm') + pole(`pokarmy.${i}.szt`, 'Sztuk dziennie') : p.jak === 'krazek' ? pole(`pokarmy.${i}.d`, 'Średnica', 'cm') + pole(`pokarmy.${i}.h`, 'Grubość', 'cm') + pole(`pokarmy.${i}.szt`, 'Sztuk dziennie') : pole(`pokarmy.${i}.g`, 'Gramów dziennie')}<button class="maly" data-a="usun-el" data-l="pokarmy" data-i="${i}">Usuń</button></div>`).join('')}<button class="maly" data-a="dodaj-el" data-l="pokarmy">Dodaj pokarm</button><p id="karm-op"></p></fieldset>
   <fieldset><legend>Filtracja i napowietrzanie</legend>${(a.filtry || []).map((p, i) => `<div class="wiersz">${wybor(`filtry.${i}.typ`, 'Typ', [['kubelek', 'Kubełek'], ['sump', 'Sump'], ['wew', 'Wewnętrzny'], ['gabka', 'Gąbkowy'], ['kaskada', 'Kaskada']])}${tekst(`filtry.${i}.nazwa`, 'Model')}${pole(`filtry.${i}.media`, 'Wkłady', 'l')}${pole(`filtry.${i}.przeplyw`, 'Przepływ z pudełka', 'l/h')}${pole(`filtry.${i}.zmierzony`, 'Zmierzony', 'l/h')}<button class="maly" data-a="usun-el" data-l="filtry" data-i="${i}">Usuń</button></div>`).join('')}<button class="maly" data-a="dodaj-el" data-l="filtry">Dodaj filtr</button><div class="rzad" style="gap:4px 24px;margin:12px 0">${ptak('prefiltr', 'Prefiltr przed kubełkiem')}${ptak('napow', 'Kamień napowietrzający')}${ptak('uv', 'Lampa UV')}</div><div class="siatka">${pole('gabkaDni', 'Gąbka na wlocie co', 'dni')}${pole('prefDni', 'Prefiltr co', 'dni')}${pole('kubDni', 'Kubełek co', 'dni')}</div><p id="filtr-op"></p></fieldset>
   <fieldset><legend>Pokrywa i pokój</legend><div class="siatka">${wybor('oslona', 'Pokrywa', pary(S.OSLONY, x => x[0]))}${pole('pokojT', 'Temperatura w pokoju', '°C')}${pole('pokojRH', 'Wilgotność w pokoju', '%')}</div></fieldset>
   <fieldset><legend>Dotychczasowe podmiany</legend><p>Posłużą do porównania z planem.</p><div class="siatka">${pole('zwyklaL', 'Ile', 'l')}${pole('zwyklaDni', 'Co ile', 'dni')}</div></fieldset>
   ${st.zrodlo === 'db' || window.claude ? '' : `<fieldset><legend>Kopia zapasowa</legend><p>${chmura ? 'Dane są tylko w tej przeglądarce. Zaloguj się, żeby mieć je na każdym urządzeniu, albo zapisz' : 'Dane są tylko w tej przeglądarce. Zapisz'} plik, żeby ich nie stracić albo przenieść je na inne urządzenie. Wczytanie dodaje akwaria z pliku, a te same wpisy zastępuje.</p><div class="rzad"><button data-a="kopia">Zapisz do pliku</button><button data-a="wczytaj">Wczytaj z pliku</button><input id="plik" type="file" accept="application/json,.json" aria-label="Plik z kopią" hidden></div></fieldset>`}
   <button data-a="usun-zb" class="maly">Usuń to akwarium</button>`;
-  const M = a.mineral, m = a.metoda, zr = m === 'odpad' ? 'odpad' : 'kran', c = S.cele(a).p.start;
-  $('#przepis-we').innerHTML = `<h2>Przygotuj wodę</h2><div class="siatka" style="margin-top:18px"><label for="ile-l">Ile wody <small>l</small><input id="ile-l" inputmode="decimal" placeholder="z planu"></label>${wybor('metoda', 'Z czego', Object.entries(S.METODY))}${m === 'sol' ? wybor('mineral', 'Sól mineralna', [['', 'Wybierz produkt'], ...pary(S.MINERALY)]) : ''}${m === 'sol' && M && !S.MINERALY[M]?.k ? pole('mk', 'µS/cm na 1 g/l') : ''}${m === 'sol' && M === 'inny' ? pole('mgh', 'GH na 1 g/l') + pole('mkh', 'KH na 1 g/l') : ''}${m === 'zwiazki' ? wybor('cacl2', 'Chlorek wapnia', [['', 'Dwuwodny (·2H₂O)'], ['bezwodny', 'Bezwodny']]) : ''}</div>`;
-  $('#fwoda').innerHTML = `<div class="dwa"><fieldset style="margin:0"><legend>Woda, którą masz</legend><div class="siatka">${pole('roEC', 'Przewodność RO', 'µS/cm')}${pole(zr + 'EC', `${zr === 'kran' ? 'Kranówka' : 'Odpad z RO'}`, 'µS/cm')}${pole(zr + 'GH', 'GH')}${pole(zr + 'KH', 'KH')}${pole(zr + 'NO3', 'NO₃', 'mg/l')}${pole('miernik', 'Mnożnik ppm miernika', '', '0,5')}</div>${ptak('chloramina', 'W kranówce jest chloramina')}</fieldset>
+  const ileL = $('#ile-l')?.value || '', M = a.mineral, m = a.metoda, zr = m === 'odpad' ? 'odpad' : 'kran', c = S.cele(a).p.start;
+  $('#przepis-we').innerHTML = `<h2>Przygotuj wodę</h2><div class="siatka" style="margin-top:18px"><label for="ile-l">Ile wody <small>l</small><input id="ile-l" inputmode="decimal" placeholder="z planu" value="${esc(ileL)}"></label>${wybor('metoda', 'Z czego', Object.entries(S.METODY))}${m === 'sol' ? wybor('mineral', 'Sól mineralna', [['', 'Wybierz produkt'], ...pary(S.MINERALY)]) : ''}${m === 'sol' && M && !S.MINERALY[M]?.k ? pole('mk', 'µS/cm na 1 g/l') : ''}${m === 'sol' && M === 'inny' ? pole('mgh', 'GH na 1 g/l') + pole('mkh', 'KH na 1 g/l') : ''}${m === 'zwiazki' ? wybor('cacl2', 'Chlorek wapnia', [['', 'Dwuwodny (·2H₂O)'], ['bezwodny', 'Bezwodny']]) : ''}</div>${m === 'dom' ? domWe(a) : '<p style="margin-top:18px"><button data-a="dom">Sprawdź, czy zrobisz wodę z tego, co masz w domu</button></p>'}`;
+  $('#fwoda').innerHTML = `<div class="dwa"><fieldset style="margin:0"><legend>Woda, którą masz</legend><div class="siatka">${pole('roEC', 'Przewodność RO', 'µS/cm')}${m === 'dom' && a.zapasy?.kran ? '' : pole(zr + 'EC', `${zr === 'kran' ? 'Kranówka' : 'Odpad z RO'}`, 'µS/cm') + pole(zr + 'GH', 'GH') + pole(zr + 'KH', 'KH')}${pole(zr + 'NO3', m === 'dom' ? 'NO₃ kranówki' : 'NO₃', 'mg/l')}${pole('miernik', 'Mnożnik ppm miernika', '', '0,5')}</div>${ptak('chloramina', 'W kranówce jest chloramina')}</fieldset>
   <fieldset style="margin:0"><legend>Cele dla nowej wody</legend><p>Puste pole oznacza wartość z profilu „${S.cele(a).p.nazwa}”.</p><div class="siatka">${pole('cele.ec', 'Przewodność', 'µS/cm', f(c.ec, 0))}${pole('cele.gh', 'GH', '', f(c.gh))}${pole('cele.kh', 'KH', '', f(c.kh))}${pole('cele.no3', 'Limit NO₃', 'mg/l', f(S.cele(a).p.no3, 0))}${pole('cele.temp', 'Temperatura', '°C', '28,5')}</div></fieldset></div>`;
   if (!st.edyt) formPomiar();
 }
-const STRUKT = /typ$|jak$|metoda|mineral$|profil|nazwa$/;
+// „Co mam w domu”: pola wyboru składników i ocena rzeczy z kuchni
+const KUCHNIA = [
+  ['Soda oczyszczona', 'tak', 'Podnosi KH. Tylko wodorowęglan sodu, nie soda do prania ani kaustyczna.'],
+  ['Sól gorzka', 'tak', 'To siarczan magnezu siedmiowodny, daje magnez do GH.'],
+  ['Chlorek wapnia do serów', 'tak', 'Sypki, spożywczy. Daje wapń do GH.'],
+  ['Woda mineralna', 'tak', 'Mieszana z RO daje GH i KH. Przepisz wartości z etykiety.'],
+  ['Sól kuchenna', 'nie', 'Podnosi samą przewodność, nie daje GH ani KH.'],
+  ['Proszek do pieczenia', 'nie', 'Oprócz sody ma kwaśne sole, często fosforany, i skrobię.'],
+  ['Ocet i kwasek cytrynowy', 'nie', 'Zbijają KH i karmią bakterie, które zużywają tlen.'],
+  ['Skorupki jaj', 'nie', 'Rozpuszczają się powoli i nie da się ich odmierzyć.'],
+];
+function domWe(a) {
+  const q = a.zapasy || {}, gr = r => pary(S.SKLADNIKI, x => x).filter(([, x]) => x.rola === r).map(([k, x]) => ptak('zapasy.' + k, `<span>${x.nazwa} <small>${x.wzor}</small></span>`)).join('');
+  return `<fieldset class="dom"><legend>Co masz w domu?</legend><p>Zaznacz wszystko, co masz. Od razu powiem, czy wystarczy.</p>
+  <h3>Woda</h3><div class="ptaki">${ptak('zapasy.ro', 'Woda RO')}${ptak('zapasy.kran', 'Kranówka')}${ptak('zapasy.butelka', 'Woda mineralna z butelki')}</div>
+  ${q.butelka ? `<div class="siatka">${pole('zapasy.butCa', 'Wapń', 'mg/l')}${pole('zapasy.butMg', 'Magnez', 'mg/l')}${pole('zapasy.butHCO3', 'Wodorowęglany', 'mg/l')}</div>` : ''}
+  ${q.kran ? `<div class="siatka">${pole('kranGH', 'GH kranówki')}${pole('kranKH', 'KH kranówki')}${pole('kranEC', 'Przewodność', 'µS/cm')}</div>` : ''}
+  <h3>Wapń</h3><div class="ptaki">${gr('ca')}</div><h3>Magnez</h3><div class="ptaki">${gr('mg')}</div><h3>KH</h3><div class="ptaki">${gr('kh')}</div>
+  <h3>Inne</h3><div class="ptaki">${ptak('zapasy.k2so4', '<span>Siarczan potasu <small>K₂SO₄</small></span>')}</div>
+  <details><summary>Co z kuchni się nada?</summary><div><ul class="kuchnia">${KUCHNIA.map(([n, t, o]) => `<li><b class="${t === 'nie' ? 'alarm' : 'dobrze'}">${t === 'nie' ? 'Nie' : 'Tak'}</b><span><b>${n}.</b> ${o}</span></li>`).join('')}</ul></div></details></fieldset>`;
+}
+const linkP = ([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${n}</a>`;
+const ZAKUPY = {
+  ro: ['Woda RO', 'Z filtra odwróconej osmozy albo ze sklepu akwarystycznego. Rozcieńcza zbyt twardą kranówkę.'],
+  cacl2: ['Chlorek wapnia, spożywczy lub czysty', 'Daje wapń, czyli większość GH.'],
+  mgso4: ['Siarczan magnezu, sól gorzka', 'Daje magnez. Kupisz w aptece.'],
+  nahco3: ['Soda oczyszczona', `Daje KH. Kupisz w każdym sklepie spożywczym. Zamiast niej może być ${linkP(Sponsorzy.P.aqualkal)}, który mocniej podnosi pH.`],
+};
+function domBrak(w) {
+  if (w.pusto) return '<h3>Zaznacz, co masz</h3><p>Wybierz z listy wodę i składniki, a sprawdzę, czy da się z nich zrobić wodę dla Twoich ryb.</p>';
+  return `<h3>Jeszcze się nie da</h3>${w.zakupy.length ? `<p>${w.zakupy.length === 1 ? 'Brakuje jednej rzeczy' : 'Do tego, co masz, dokup'}:</p><ul class="lista">${w.zakupy.map(k => `<li><b>${ZAKUPY[k][0]}.</b> ${ZAKUPY[k][1]}</li>`).join('')}</ul><p>Możesz też kupić gotową sól mineralną do RO i wybrać ją w polu „Z czego”.</p>` : '<p>Tych celów nie osiągnę domowymi składnikami. Sprawdź niżej, czy cele GH, KH i przewodności do siebie pasują.</p>'}${w.uwagi.map(u => `<p>${esc(u)}</p>`).join('')}${w.bezTestu ? `<p>Twardość zmierzysz testem kropelkowym, na przykład ${linkP(Sponsorzy.P.testGHKH)}. Często podaje ją też lokalny wodociąg.</p>` : ''}`;
+}
+const STRUKT = /typ$|jak$|metoda|mineral$|profil|nazwa$|^zapasy/;
 document.addEventListener('change', e => {
   const el = e.target, p = el.dataset.z;
   if (el.id === 'plik' || el.id === 'plik-start') return void wczytajKopie(el);
@@ -235,7 +268,7 @@ function rPomiary() {
 function rPrzepis() {
   const a = z(), p = S.plan(a, wp(), Date.now()), il = liczba($('#ile-l')?.value) || p.l, w = S.przepis(a, il), o = S.ostatnie(wp()), x = Math.min(1, il / p.V), po = S.jest(p.EC) && S.jest(w.ec) ? S.poPodmianie(p.EC, w.ec, x) : null;
   $('#ile-l').placeholder = `${p.l} (z planu)`;
-  $('#przepis').innerHTML = w.brak ? `<h3>Brakuje danych</h3><p>Uzupełnij: ${w.brak}. ${a.metoda === 'sol' ? 'Jeśli nie używasz żadnego produktu, wybierz mieszanie z kranówką albo czyste związki.' : ''}</p>` : `<h3>Przepis na ${f(il)} l</h3><ul class="skl">${w.skladniki.map(s => `<li><span>${esc(s.co)}</span><b>${f(s.ile, s.j === 'g' && s.ile < 10 ? 1 : s.j === 'g' ? 0 : 1)} ${s.j}</b></li>`).join('')}</ul><p><b>Powinno wyjść:</b> ${[w.ec !== null && `${f(w.ec, 0)} µS/cm`, w.gh !== null && `GH ${f(w.gh)}`, w.kh !== null && `KH ${f(w.kh)}`].filter(Boolean).join(', ') || 'zmierz po rozpuszczeniu'}.</p>${po !== null ? `<p>Po podmianie przewodność w akwarium zmieni się z ${f(p.EC, 0)} na ${f(po, 0)} µS/cm.${Math.abs(po / p.EC - 1) > 0.201 ? ' <b class="alarm">To ponad 20% naraz, więc podziel podmianę na mniejsze.</b>' : ''}</p>` : ''}${p.kwas && (w.kh ?? 0) > 0.5 ? `<p class="alarm"><b>Ta woda ma KH i może podnieść pH.</b> ${esc(p.kwas)}</p>` : ''}${p.kwas && il > p.l * 1.05 ? `<p class="alarm"><b>To więcej, niż zaleca plan (${p.l} l).</b></p>` : ''}${w.uwagi.map(u => `<p>${esc(u)}</p>`).join('')}<p class="maly2">Napowietrzaj 3–24 godziny. Przed wlaniem sprawdź przewodność, pH i temperaturę${o.temp ? ` (w akwarium ${f(o.temp.v)}°C)` : ''}.</p>`;
+  $('#przepis').innerHTML = w.brak && a.metoda === 'dom' ? domBrak(w) : w.brak ? `<h3>Brakuje danych</h3><p>Uzupełnij: ${w.brak}. ${a.metoda === 'sol' ? 'Jeśli nie używasz żadnego produktu, wybierz mieszanie z kranówką albo „To, co mam w domu”.' : ''}</p>` : `${w.werdykt ? `<p class="werdykt">${w.werdykt}${w.kran > 0 && w.kran < il * 0.999 ? `: ${f(w.kran)} l` : ''}.</p>` : ''}<h3>Przepis na ${f(il)} l</h3><ul class="skl">${w.skladniki.map(s => `<li><span>${esc(s.co)}</span><b>${f(s.ile, s.j === 'g' && s.ile < 10 ? 1 : s.j === 'g' ? 0 : 1)} ${s.j}</b></li>`).join('')}</ul><p><b>Powinno wyjść:</b> ${[w.ec !== null && `${f(w.ec, 0)} µS/cm`, w.gh !== null && `GH ${f(w.gh)}`, w.kh !== null && `KH ${f(w.kh)}`].filter(Boolean).join(', ') || 'zmierz po rozpuszczeniu'}.</p>${po !== null ? `<p>Po podmianie przewodność w akwarium zmieni się z ${f(p.EC, 0)} na ${f(po, 0)} µS/cm.${Math.abs(po / p.EC - 1) > 0.201 ? ' <b class="alarm">To ponad 20% naraz, więc podziel podmianę na mniejsze.</b>' : ''}</p>` : ''}${p.kwas && (w.kh ?? 0) > 0.5 ? `<p class="alarm"><b>Ta woda ma KH i może podnieść pH.</b> ${esc(p.kwas)}</p>` : ''}${p.kwas && il > p.l * 1.05 ? `<p class="alarm"><b>To więcej, niż zaleca plan (${p.l} l).</b></p>` : ''}${w.uwagi.map(u => `<p>${esc(u)}</p>`).join('')}<p class="maly2">Napowietrzaj 3–24 godziny. Przed wlaniem sprawdź przewodność, pH i temperaturę${o.temp ? ` (w akwarium ${f(o.temp.v)}°C)` : ''}.</p>`;
 }
 function rWoda() {
   rPrzepis(); const a = z(), par = S.parowanie(a, wp()), V = S.litry(a), o = S.ostatnie(wp()), ec = o.ec?.v, tyg = par.l * 7, jak = { pomiar: 'z Twojego pomiaru', przeliczone: 'z pomiaru przy innej pokrywie, przeliczone', wzor: 'ze wzoru, dla temperatury i wilgotności pokoju' }[par.zrodlo];
@@ -246,6 +279,8 @@ function rAkw() {
   $('#netto-op').textContent = `${S.jest(a.netto) && a.netto > 0 ? 'Do obliczeń' : 'Przyjmuję'} ${f(S.litry(a), 0)} l netto z ${f(S.brutto(a), 0)} l brutto.${ob ? ` To ${f(ob, 0)} l na dyskowca.` : ''}`;
   $('#karm-op').textContent = `Razem ${f(k.g)} g dziennie, w tym ${f(k.b)} g białka. Teoretycznie daje to do ${f(k.no3)} mg/l NO₃ dziennie.`;
   $('#filtr-op').textContent = fi.przeplyw || fi.media ? `${fi.przeplyw ? `Obrót wody ${f(fi.obrot)} razy na godzinę${fi.zmierzony ? '' : ' (60% przepływu z pudełka)'}. ` : ''}${fi.media ? `Wkłady to ${f(fi.procent)}% wody.` : ''}` : 'Wpisz przepływ i litry wkładów, a policzę obrót wody.';
+  const l = Sponsorzy.polecane(S, a, wp());
+  $('#polecane').innerHTML = l.length ? `<h2>Co może się przydać</h2><p>Produkty sponsorów PKMD dobrane do Twojego akwarium. Na obliczenia nie mają wpływu.</p><ul class="pol">${l.map(x => `<li><b>${linkP(x.p)}</b><span>${esc(x.po)}</span></li>`).join('')}</ul>` : '';
 }
 function rWiedza() {
   const q = $('#szukaj').value.trim().toLowerCase(), pr = S.PROFILE, r = x => `${f(x[0])}–${f(x[1])}`, l = BAZA.filter(b => !q || (b.t + ' ' + b.d + ' ' + b.h.replace(/<[^>]+>/g, ' ')).toLowerCase().includes(q));
@@ -260,6 +295,7 @@ function rPrzyklad() {
   $('#prz-f').innerHTML = `<li><b>${p.l} l</b>do podmiany</li><li><b>${f(p.x * 100, 0)}%</b>wody netto</li><li><b>${co(p.n)}</b>na początek</li>`;
   $('#prz-r').innerHTML = rysunek(a, p).replace(/(id="|#)(wo|sz|ryba)\b/g, '$1prz-$2'); // własne id, bo ukryty rysunek nie oddaje wzorów
 }
+$('#kulki').innerHTML = Sponsorzy.LISTA.map(([k, n, u]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}"><img src="logo-${k}.webp" alt="${n}" width="84" height="84" loading="lazy"></a>`).join('');
 const WIDOKI = { dzis: rDzis, pomiary: rPomiary, woda: rWoda, akwarium: rAkw, wiedza: null, start: null, instrukcja: null };
 let ostWidok = null;
 function rysuj() {
@@ -292,6 +328,7 @@ document.addEventListener('click', async e => {
   if (a === 'nazwij') oknoNazwy(false);
   if (a === 'dlg') okno(b.dataset.typ);
   if (a === 'zamknij') $('#dlg').close();
+  if (a === 'dom') { st.zb = st.zb.map(q => (q.id === st.id ? { ...q, metoda: 'dom' } : q)); zapiszPola(st.id, { metoda: 'dom' }); formularze(); rysuj(); $('#z-metoda').focus(); }
   if (a === 'anuluj') { st.edyt = null; formPomiar(); }
   if (a === 'mierz') { location.hash = 'pomiary'; setTimeout(() => $('#p-' + b.dataset.k)?.focus(), 60); }
   if (a === 'edytuj') { const w = st.wp.find(q => q.id === b.dataset.id); if (w.typ === 'pomiar') { st.edyt = w; formPomiar(w); scrollTo(0, 0); } else okno(w.typ, w); }

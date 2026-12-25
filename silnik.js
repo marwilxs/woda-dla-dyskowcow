@@ -31,6 +31,9 @@ const Silnik = (() => {
     mieszanka: { nazwa: 'Mieszanka domowa z sercem wołowym', bialko: 0.18 }, // propozycja
     serce:     { nazwa: 'Serce wołowe, samo', bialko: 0.177 },
     granulat:  { nazwa: 'Granulat dla dyskowców', bialko: 0.475 },
+    d50:       { nazwa: 'Tropical Discus Gran D-50 Plus', bialko: 0.5 }, // białko według tropical.pl
+    wild:      { nazwa: 'Tropical Discus Gran Wild', bialko: 0.48 },
+    baby:      { nazwa: 'Tropical Discus Gran D-50 Plus Baby', bialko: 0.55 },
     ochotka:   { nazwa: 'Ochotka mrożona', bialko: 0.06 },
     mysis:     { nazwa: 'Mysis mrożony', bialko: 0.105 },
     artemia:   { nazwa: 'Artemia mrożona', bialko: 0.04 },
@@ -39,7 +42,7 @@ const Silnik = (() => {
 
   const OSLONY = { otwarte: ['Bez pokrywy', 1], szczeliny: ['Pokrywa ze szczelinami', 0.4], szczelna: ['Szczelna pokrywa lub szyba', 0.15] }; // propozycja
   const WYSTROJE = { szklo: ['Gołe szkło', 0.9], doniczki: ['Gołe dno, rośliny w doniczkach', 0.85], ozdobne: ['Ozdobne', 0.8] }; // udział netto: propozycja
-  const METODY = { sol: 'RO + sól mineralna', kran: 'RO + kranówka', odpad: 'RO + odpad z RO', zwiazki: 'RO + czyste związki', samkran: 'Sama kranówka' };
+  const METODY = { sol: 'RO + sól mineralna', kran: 'RO + kranówka', odpad: 'RO + odpad z RO', zwiazki: 'RO + czyste związki', samkran: 'Sama kranówka', dom: 'To, co mam w domu' };
 
   // ── Zbiornik ──────────────────────────────────────────────
   const brutto = z => (z.dl * z.szer * z.wys) / 1000 || 0;
@@ -52,7 +55,8 @@ const Silnik = (() => {
   const obsada = z => (z.ile > 0 ? litry(z) / z.ile : null);
 
   // ── Karmienie ─────────────────────────────────────────────
-  const gramy = f => (f.jak === 'krazek' ? Math.PI * (f.d / 2) ** 2 * f.h * 1.05 * (f.szt || 0) : f.g) || 0;
+  const gramy = f => (f.jak === 'krazek' ? Math.PI * (f.d / 2) ** 2 * f.h * 1.05 * (f.szt || 0)
+    : f.jak === 'kostka' ? f.dl * f.szer * f.h * 1.05 * (f.szt || 0) : f.g) || 0; // 1,05 g/cm³
   const bialko = f => (f.typ === 'inny' ? (f.proc || 0) / 100 : (POKARMY[f.typ] || { bialko: 0 }).bialko);
   const karmienie = z => {
     const l = z.pokarmy || [], g = l.reduce((s, f) => s + gramy(f), 0), b = l.reduce((s, f) => s + gramy(f) * bialko(f), 0), V = litry(z);
@@ -77,12 +81,94 @@ const Silnik = (() => {
     return { l: parowanieWzor(z), zrodlo: 'wzor' };
   };
 
+  // ── Woda z tego, co jest w domu ───────────────────────────
+  // d = gramów (lub ml) na 100 l na 1 °dGH albo 1 °dKH, ec = µS/cm na ten 1 stopień (z przewodności molowych jonów)
+  const SKLADNIKI = {
+    cacl2:    { nazwa: 'Chlorek wapnia dwuwodny', wzor: 'CaCl₂·2H₂O', rola: 'ca', d: 2.6, ec: 48 },
+    cacl2b:   { nazwa: 'Chlorek wapnia bezwodny', wzor: 'CaCl₂', rola: 'ca', d: 2, ec: 48 },
+    caso4:    { nazwa: 'Siarczan wapnia, gips spożywczy', wzor: 'CaSO₄·2H₂O', rola: 'ca', d: 3.1, ec: 50 },
+    mgso4:    { nazwa: 'Siarczan magnezu, sól gorzka', wzor: 'MgSO₄·7H₂O', rola: 'mg', d: 4.4, ec: 47 },
+    mgcl2:    { nazwa: 'Chlorek magnezu sześciowodny', wzor: 'MgCl₂·6H₂O', rola: 'mg', d: 3.6, ec: 46 },
+    nahco3:   { nazwa: 'Soda oczyszczona', wzor: 'NaHCO₃', rola: 'kh', d: 3, ec: 34 },
+    khco3:    { nazwa: 'Wodorowęglan potasu', wzor: 'KHCO₃', rola: 'kh', d: 3.6, ec: 42 },
+    aqualkal: { nazwa: 'Zoolek Aqualkal', wzor: 'węglan potasu w płynie', rola: 'kh', d: 3.3, ec: 42, j: 'ml' }, // 10 ml na 1 °dKH w 300 l według producenta
+  };
+  // Szacunek przewodności z GH i KH: brakujący ładunek uzupełniają chlorki i siarczany albo sód
+  const ecZ = (gh, kh, mg = 0.25) => {
+    const h = kh * 0.3566, r = gh * 0.3566 - h;
+    return gh * 0.1783 * (119 * (1 - mg) + 106 * mg) + h * 44.5 + (r > 0 ? r * 78 : -r * 50);
+  };
+  const zDomu = (z, V) => {
+    const c = cele(z), q = z.zapasy || {}, uwagi = [], G = c.gh, K = c.kh;
+    const kran = q.kran ? { gh: z.kranGH, kh: z.kranKH, no3: z.kranNO3 ?? 0, mg: 0.25, ec: z.kranEC } : null;
+    const znany = kran && jest(kran.gh) && jest(kran.kh);
+    if (znany && !jest(kran.ec)) kran.ec = ecZ(kran.gh, kran.kh);
+    const but = q.butelka && jest(q.butCa) && jest(q.butMg) && jest(q.butHCO3) ? { gh: q.butCa / 7.15 + q.butMg / 4.34, kh: q.butHCO3 / 21.8, no3: 0 } : null;
+    if (but) { but.mg = but.gh ? q.butMg / 4.34 / but.gh : 0; but.ec = ecZ(but.gh, but.kh, but.mg); }
+    const ro = { gh: 0, kh: 0, no3: 0, mg: 0, ec: z.roEC ?? 10 };
+    const ecMax = Math.max(c.p.ec[1], c.ec * 1.25), tolG = Math.max(0.5, 0.3 * G), tolK = Math.max(0.5, 0.5 * K);
+
+    // Najlepsza mieszanka dla danego zestawu: t = udział kranówki, b = udział wody butelkowanej, reszta to RO
+    const licz = mam => {
+      const zr = r => Object.keys(SKLADNIKI).filter(k => SKLADNIKI[k].rola === r && mam[k]);
+      const ca = zr('ca'), mg = zr('mg'), kh = zr('kh'), T = mam.kran && znany, B = mam.butelka && but;
+      let naj = null;
+      for (let i = 0; i <= 100; i++) for (let j = 0; j <= (B ? 100 - i : 0); j += 2) {
+        const t = i / 100, b = j / 100, o = 1 - t - b;
+        if ((t && !T) || (o > 0.001 && !mam.ro)) continue;
+        const w = k => (t ? t * kran[k] : 0) + (b ? b * but[k] : 0) + o * ro[k];
+        const m0 = (t ? t * kran.gh * kran.mg : 0) + (b ? b * but.gh * but.mg : 0), g0 = w('gh'), c0 = g0 - m0, brakG = Math.max(0, G - g0);
+        let dc = ca.length ? Math.max(0, 0.75 * G - c0) : 0, dm = mg.length ? Math.max(0, 0.25 * G - m0) : 0;
+        if (dc + dm > brakG) { const s = brakG / (dc + dm); dc *= s; dm *= s; }
+        if (ca.length) dc = brakG - dm; // samym wapniem też wolno dojść do GH, samym magnezem nie
+        const dk = kh.length ? Math.max(0, K - w('kh')) : 0, gh = g0 + dc + dm, k = w('kh') + dk, udzialCa = gh ? (c0 + dc) / gh : 1;
+        const caS = ca.filter((x, n) => n === ca.findIndex(y => SKLADNIKI[y].wzor.slice(0, 5) === SKLADNIKI[x].wzor.slice(0, 5))); // chlorek i siarczan po połowie
+        const dod = [...caS.map(x => [x, dc / caS.length]), [mg[0], dm], [kh[0], dk]].filter(([x, st]) => x && st > 0.02);
+        const ec = w('ec') + dod.reduce((s, [x, st]) => s + st * SKLADNIKI[x].ec, 0), no3 = w('no3');
+        const ok = Math.abs(gh - G) <= tolG && Math.abs(k - K) <= tolK && ec <= ecMax && no3 <= c.no3 / 2 && (G < 1 || udzialCa >= 0.5);
+        const koszt = (ok ? 0 : 100) + Math.abs(gh - G) / Math.max(1, G) + Math.abs(k - K) / Math.max(1, K) + (G >= 1 ? 0.2 * Math.max(0, udzialCa - 0.85) + Math.max(0, 0.5 - udzialCa) : 0) + Math.max(0, ec / ecMax - 1) + 0.05 * t + 0.08 * b;
+        if (!naj || koszt < naj.koszt - 1e-9) naj = { ok, koszt, t, b, o, gh, kh: k, ec, no3, udzialCa, dod };
+      }
+      return naj;
+    };
+
+    const n = licz(q), cos = q.kran || q.ro || q.butelka;
+    if (n?.ok) {
+      const s = V / 100, skladniki = [n.o > 0.001 && { co: 'Woda RO', ile: V * n.o, j: 'l' }, n.t > 0 && { co: 'Kranówka', ile: V * n.t, j: 'l' }, n.b > 0 && { co: 'Woda butelkowana', ile: V * n.b, j: 'l' },
+        ...n.dod.map(([k, st]) => ({ co: `${SKLADNIKI[k].nazwa}${SKLADNIKI[k].j ? '' : ` ${SKLADNIKI[k].wzor}`}`, ile: st * SKLADNIKI[k].d * s, j: SKLADNIKI[k].j || 'g' }))].filter(Boolean);
+      const ma = r => n.dod.some(([k]) => SKLADNIKI[k].rola === r);
+      if (n.dod.length > 1) uwagi.push('Każdy składnik rozpuść osobno w szklance wody RO i wlewaj po kolei, mieszając. Stężone roztwory zlane razem dadzą biały osad.');
+      if (G >= 1 && n.udzialCa > 0.95) uwagi.push('W tej wodzie prawie nie ma magnezu. Na start wystarczy, ale dokup siarczan magnezu (sól gorzką).');
+      if (n.t > 0 && !jest(z.kranEC)) uwagi.push('Przewodność kranówki oszacowałem z GH i KH. Zmierz ją miernikiem.');
+      if (n.t > 0 && !jest(z.kranNO3)) uwagi.push('Nie znam azotanów w kranówce. Liczę je jako 0, więc wpisz wynik testu.');
+      if (n.b > 0) uwagi.push('Wodę butelkowaną policzyłem z etykiety. Gazowaną najpierw odgazuj.');
+      if (n.dod.some(([k]) => k === 'aqualkal')) uwagi.push('Aqualkal rozcieńcz wodą 1:100 i dodawaj małymi porcjami. Podnosi pH mocniej niż soda.');
+      if (q.k2so4) uwagi.push(`Siarczan potasu nie podnosi GH ani KH, więc nie jest tu potrzebny. Możesz go dać dla roślin: ${s.toLocaleString('pl-PL', { maximumFractionDigits: 1 })} g na tę porcję to około 4,5 mg/l potasu i 18 µS/cm.`);
+      if (Math.abs(n.ec - c.ec) > 0.25 * c.ec) uwagi.push(`Przewodność wynika tu z GH i KH, dlatego różni się od celu ${Math.round(c.ec)} µS/cm.`);
+      if (ma('ca') || ma('mg')) uwagi.push('Używaj czystych soli, spożywczych lub „czda”. Pochłaniacz wilgoci, sól drogowa i gips budowlany się nie nadają.');
+      return { skladniki, ec: n.ec, gh: n.gh, kh: n.kh, no3: n.no3, uwagi, brak: null, kran: V * n.t, werdykt: n.t >= 0.999 ? 'Da się na samej kranówce' : n.t > 0 ? 'Da się, tylko dolej kranówki' : 'Da się z tego, co masz' };
+    }
+
+    // Czego brakuje: najmniejszy zestaw zakupów, który daje wynik w tolerancji
+    const zakupy = [], pusto = !Object.keys(SKLADNIKI).some(k => q[k]) && !cos;
+    if (!pusto) {
+      const kand = ['mgso4', 'nahco3', 'cacl2', 'ro'].filter(k => !q[k] && !(k === 'cacl2' && q.cacl2b));
+      const zest = Array.from({ length: 1 << kand.length }, (_, m) => kand.filter((_, i) => m & (1 << i))).filter(x => x.length).sort((a, b) => a.length - b.length);
+      zakupy.push(...(zest.find(x => licz({ ...q, ...Object.fromEntries(x.map(k => [k, true])) })?.ok) || []));
+      if (kran && !znany) uwagi.push('Kranówka też może wystarczyć, ale nie znam jej twardości. Wpisz jej GH i KH, a policzę, ile jej dolać.');
+      if (q.butelka && !but) uwagi.push('Przepisz z etykiety wody butelkowanej wapń, magnez i wodorowęglany, wtedy wezmę ją pod uwagę.');
+      if (kran && znany && !q.ro && zakupy.includes('ro')) uwagi.push(`Sama kranówka (GH ${kran.gh}, KH ${kran.kh}) nie pasuje do celu, więc trzeba ją rozcieńczyć.`);
+    }
+    return { skladniki: [], ec: null, gh: null, kh: null, no3: 0, uwagi, brak: pusto ? 'co masz w domu' : 'składniki, których brakuje w domu', pusto, zakupy, bezTestu: !!(kran && !znany) };
+  };
+
   // ── Woda do podmiany ──────────────────────────────────────
   // Zwraca: skladniki [{co, ile, j}], ec, gh, kh, no3 mieszanki (null = nieznane), uwagi, brak = czego nie wpisano
   const przepis = (z, V) => {
     const c = cele(z), ro = z.roEC ?? 10, w = { skladniki: [], ec: null, gh: null, kh: null, no3: 0, uwagi: [], brak: null };
     const m = z.metoda || 'sol';
-    if (m === 'samkran') {
+    if (m === 'dom') Object.assign(w, zDomu(z, V));
+    else if (m === 'samkran') {
       if (!jest(z.kranEC)) w.brak = 'przewodność kranówki';
       w.skladniki = [{ co: 'Kranówka', ile: V, j: 'l' }];
       Object.assign(w, { ec: z.kranEC ?? null, gh: z.kranGH ?? null, kh: z.kranKH ?? null, no3: z.kranNO3 ?? 0 });
@@ -116,7 +202,7 @@ const Silnik = (() => {
       w.skladniki = [{ co: 'Woda RO', ile: V, j: 'l' }, { co: M.nazwa, ile: g, j: 'g' }];
       w.ec = k > 0 ? Math.max(c.ec, ro) : null; w.gh = jest(gh) ? (g / V) * gh : null; w.kh = jest(kh) ? (g / V) * kh : null;
     }
-    if (z.chloramina && (m === 'samkran' || m === 'kran' || m === 'odpad')) w.uwagi.push('Kranówka z chloraminą: samo napowietrzanie jej nie usunie. Użyj uzdatniacza, który wiąże też amoniak.');
+    if (z.chloramina && (m === 'samkran' || m === 'kran' || m === 'odpad' || w.kran > 0)) w.uwagi.push('Kranówka z chloraminą: samo napowietrzanie jej nie usunie. Użyj uzdatniacza, który wiąże też amoniak, np. Aquael Water Defender.');
     return w;
   };
 
@@ -306,6 +392,6 @@ const Silnik = (() => {
     return a.sort((x, y) => r[x.poz] - r[y.poz]);
   };
 
-  return { DZIEN, PROFILE, MINERALY, POKARMY, OSLONY, WYSTROJE, METODY, POLA, HARMONOGRAM, jest, brutto, litry, cele, obsada, gramy, bialko, karmienie, udzialNH3, poPodmianie, parowanieWzor, parowanie, przepis, ostatnie, przyrost, dojrzalosc, harmonogram, plan, prognoza, filtracja, ocena, ostrzezenia };
+  return { DZIEN, PROFILE, MINERALY, POKARMY, OSLONY, WYSTROJE, METODY, SKLADNIKI, POLA, HARMONOGRAM, jest, brutto, litry, cele, obsada, gramy, bialko, karmienie, udzialNH3, poPodmianie, parowanieWzor, parowanie, przepis, ostatnie, przyrost, dojrzalosc, harmonogram, plan, prognoza, filtracja, ocena, ostrzezenia };
 })();
 if (typeof module !== 'undefined') module.exports = Silnik;

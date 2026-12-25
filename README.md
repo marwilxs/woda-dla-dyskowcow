@@ -29,6 +29,8 @@ Bez logowania dane zapisują się tylko w danej przeglądarce. Po zalogowaniu ko
 | --- | --- |
 | `silnik.js` | wzory, profile i progi, bez dostępu do strony |
 | `baza.js` | baza wiedzy ze źródłami |
+| `sponsorzy.js` | sponsorzy i partnerzy PKMD, dobór ich produktów |
+| `logo-*.webp` | loga ze strony pkmd.pl |
 | `app.js` | ekran, formularze, wykresy i zapis |
 | `chmura.js` | logowanie i zapis w Firestore |
 | `config.js` | konfiguracja Firebase, `null` wyłącza logowanie |

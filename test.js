@@ -27,3 +27,10 @@ const wm=[{t:T,typ:'pomiar',ec:1300,ph:5.5,temp:28.5},{t:T-2*D,typ:'pomiar',paro
 // puste i skrajne dane nie dają NaN
 for(const z of [{},{profil:'heckel'},{...M,metoda:'samkran'},{...M,pokarmy:[],ile:0},{...M,mineral:null}]){const p=S.plan(z,[],T);JSON.stringify(p,(k,v)=>{if(typeof v==='number')A(isFinite(v),k+' '+v);return v});S.ostrzezenia(z,[],T);S.prognoza(p,14,{x:.1,n:2.5});S.harmonogram(z,[],T);S.filtracja(z);n++}
 console.log(n,'sprawdzeń OK');
+
+// Numer w stopce musi zgadzać się z najnowszym wpisem w ZMIANY.md
+{
+  const fs = require('fs'), stopka = fs.readFileSync(__dirname + '/index.html', 'utf8').match(/id="wersja">wersja ([\d.]+)</)?.[1], zmiany = fs.readFileSync(__dirname + '/ZMIANY.md', 'utf8').match(/^## ([\d.]+)/m)?.[1];
+  if (!stopka || stopka !== zmiany) { console.error(`Wersja w stopce (${stopka}) i w ZMIANY.md (${zmiany}) różnią się`); process.exit(1); }
+  console.log('wersja ' + stopka);
+}

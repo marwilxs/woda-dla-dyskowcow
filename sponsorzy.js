@@ -31,7 +31,7 @@ const Sponsorzy = (() => {
   // S = Silnik; zwraca [{ p: [nazwa, link], po }]
   const polecane = (S, z, wpisy) => {
     const o = S.ostatnie(wpisy), V = S.litry(z), fi = S.filtracja(z), ob = S.obsada(z), l = [], n = (v, m = 1) => v.toLocaleString('pl-PL', { maximumFractionDigits: m });
-    const brak = [['nh4', 'NH₃/NH₄'], ['no2', 'NO₂'], ['no3', 'NO₃'], ['kh', 'GH-KH']].filter(([k]) => !o[k]).map(x => x[1]);
+    const brak = [['nh4', 'NH₃/NH₄'], ['no2', 'NO₂'], ['no3', 'NO₃'], ['kh', 'GH-KH'], ...(z.glony?.on ? [['po4', 'PO₄']] : [])].filter(([k]) => !o[k]).map(x => x[1]);
     if (brak.length) l.push({ p: P.testy, po: `W dzienniku nie ma jeszcze: ${brak.join(', ')}. Bez nich plan opiera się na wartościach startowych.` });
     if (z.chloramina) l.push({ p: P.defender, po: 'Według producenta usuwa chloraminę i wiąże amoniak, czego samo napowietrzanie nie zrobi.' });
     if (z.oslona === 'otwarte' && V) l.push({ p: P.pokrywa, po: `Bez pokrywy paruje około ${n(S.parowanie(z, wpisy).l)} l dziennie. Pod szczelną byłoby to około ${n(S.parowanieWzor({ ...z, oslona: 'szczelna' }))} l.` });

@@ -2,6 +2,15 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 1.4 (25 grudnia 2026)
+
+- przełącznik „Ogranicz glony” dla każdego akwarium: niższy cel NO₃, cel PO₄ i lista zadań w zakładce Dziś; wyłączony nie zmienia niczego w planie
+- światło: godziny, siła i słońce z okna
+- pomiar PO₄; przy włączonym przełączniku dwa testy wpływają na plan podmian
+- cotygodniowa ocena glonów z radą zależną od ich rodzaju oraz przypomnienie o resztkach
+- przy NH₄, NO₂ i kwaśnej wodzie bez testu NH₄ cele dla glonów nie wpływają na plan
+- wpis o glonach w bazie wiedzy i rozdział w instrukcji
+
 ## 1.3.2 (25 grudnia 2026)
 
 - objaśnienia w zakładce Woda: skąd wziąć mnożnik miernika, czym jest chloramina i jak ją sprawdzić

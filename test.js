@@ -31,6 +31,15 @@ const wm=[{t:T,typ:'pomiar',ec:1300,ph:5.5,temp:28.5},{t:T-2*D,typ:'pomiar',paro
 // gotowe akwaria: litry producenta i powierzchnia delty
 {const L=require('./akwaria.js').LISTA;A.equal(new Set(L.map(x=>x.id)).size,L.length);for(const x of L){A(S.KSZTALTY[x.ksztalt],x.id);const p=S.powierzchnia(x);A(p>0&&p<=x.dl*x.szer,x.id);A(x.poj<=x.dl*x.szer*x.wys/1000*1.03,'za dużo litrów '+x.id);if(x.ksztalt==='prostokat')A(x.poj>=x.dl*x.szer*x.wys/1000*.79,'za mało litrów '+x.id)}
 const d=L.find(x=>x.nazwa.startsWith('Delta, 80 l'));bl(S.brutto(d),80,0,'delta');bl(S.powierzchnia(d),2000,1,'powierzchnia delty');bl(S.litry({...d,wystroj:'ozdobne'}),64,0,'delta netto');bl(S.brutto({dl:57,szer:57,wys:40,ksztalt:'narozne'}),80,1,'delta bez litrów');bl(S.brutto({dl:100,szer:60,wys:50}),300,0,'prostokąt');bl(S.parowanieWzor({...M,...d,oslona:'otwarte'})/S.parowanieWzor({...M,oslona:'otwarte'}),1/3,.001,'parowanie delty')}
+// „Ogranicz glony”: cele, pierwszeństwo bezpieczeństwa ryb, fosforany
+{const on={...M,rosliny:true,glony:{on:true,godz:10}},s=(d,x)=>({t:T-d*D,typ:'pomiar',...x}),dobra={ph:7,nh4:0,no2:0,ec:260};
+bl(S.cele(on).no3,10,0,'cel NO3');bl(S.cele({...on,cele:{no3:5}}).no3,5,0,'niższy własny cel');bl(S.cele(M).no3,20,0,'bez przełącznika');A.equal(S.glony(M,[],T),null);
+const l=[s(7,{no3:5}),s(0,{no3:12,...dobra})],p=S.plan(on,l,T),b=S.plan(M,l,T);A(p.x/p.n>b.x/b.n&&p.x<=.505,'częstsze podmiany');A(!S.ostrzezenia(on,l,T).some(o=>/Azotany/.test(o.tytul)),'cel dla glonów to nie alarm');
+for(const zle of[{ph:5.5},{ph:7,no2:.1,nh4:0},{ph:7,no2:0,nh4:1.5}]){const q=[s(7,{no3:5,po4:.1}),s(0,{no3:30,po4:3,ec:260,...zle})],a=S.plan(on,q,T),c=S.plan(M,q,T);A(a.glonyStop);A.deepEqual([a.l,a.n,a.termin],[c.l,c.n,c.termin]);n++}
+let q=S.plan(on,[s(4,{po4:.2}),s(0,{po4:.8,...dobra})],T);bl(q.gP,.15,.001,'przyrost PO4');A(q.przezPO4&&!q.po4Nierealne);
+q=S.plan(on,[s(4,{po4:0}),s(0,{po4:4,...dobra})],T);A(q.po4Nierealne);const w0=S.plan(M,[s(0,dobra)],T);A.deepEqual([q.x,q.n],[w0.x,w0.n]);
+A(S.plan({...on,metoda:'samkran',kranEC:300,kranNO3:15},[s(0,dobra)],T).glonyWoda);
+const g=S.glony(on,l,T);A(/Skróć światło z 10 do 6/.test(g.rady[0].tytul));A(!S.glony({...on,profil:'mlode'},[s(0,{no3:30,...dobra})],T).rady.some(r=>/pokarm/.test(r.tytul)));A(S.glony(on,[s(0,{no3:2,...dobra})],T).rady.some(r=>/niżej nie schodź/.test(r.tytul)));n+=9}
 // puste i skrajne dane nie dają NaN
 for(const z of [{},{profil:'heckel'},{...M,metoda:'samkran'},{...M,pokarmy:[],ile:0},{...M,mineral:null}]){const p=S.plan(z,[],T);JSON.stringify(p,(k,v)=>{if(typeof v==='number')A(isFinite(v),k+' '+v);return v});S.ostrzezenia(z,[],T);S.prognoza(p,14,{x:.1,n:2.5});S.harmonogram(z,[],T);S.filtracja(z);n++}
 // kostka i składniki z domu

@@ -7,6 +7,7 @@ Aplikacja w przeglądarce dla akwariów z dyskowcami: kalkulator podmian wody, d
 - białko i azot liczone z rodzaju pokarmu
 - dolewka i parowanie, prognoza KH, toksyczny NH₃ z pH i temperatury
 - lista pomiarów do zrobienia i ostrzeżenia
+- przełącznik „Ogranicz glony”: światło, fosforany, niższy cel azotanów i dziennik glonów
 
 Uwagi i dyskusja: [forum.pkmd.pl](https://forum.pkmd.pl/). Logo PKMD należy do [Polskiego Klubu Miłośników Dyskowców](https://pkmd.pl/).
 

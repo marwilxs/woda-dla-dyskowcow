@@ -47,6 +47,10 @@ const Silnik = (() => {
   // udział w prostokącie długość × szerokość, gdy nie znamy litrów (z litrów podawanych przez sprzedawców podobnych modeli)
   const KSZTALTY = { prostokat: ['Prostokątny', 1], narozne: ['Narożny, delta', 0.61], owal: ['Z wygiętą przednią szybą', 0.88], inny: ['Inny, wpisz pojemność', 1] };
 
+  // Przełącznik „Ogranicz glony” (propozycja): cele w mg/l, światło w godzinach dziennie, odstępy w dniach
+  const GLONY = { no3: 10, no3min: 5, po4: 1, godz: 6, godzBez: 4, dni: 7 };
+  const bezGlonow = z => (z.glony?.on ? { ...z, glony: { ...z.glony, on: false } } : z);
+
   // ── Zbiornik ──────────────────────────────────────────────
   // Pojemność i powierzchnia: litry podane przez producenta mają pierwszeństwo przed wymiarami
   const brutto = z => (jest(z.poj) && z.poj > 0 ? z.poj : (z.dl * z.szer * z.wys * (KSZTALTY[z.ksztalt] || KSZTALTY.prostokat)[1]) / 1000 || 0);
@@ -58,7 +62,8 @@ const Silnik = (() => {
   const cele = z => {
     const p = PROFILE[z.profil] || PROFILE.dorosle, c = z.cele || {};
     const w = (k, d) => (jest(c[k]) ? c[k] : d);
-    return { p, ec: w('ec', p.start.ec), gh: w('gh', p.start.gh), kh: w('kh', p.start.kh), no3: w('no3', p.no3), temp: w('temp', 28.5) };
+    const no3Ryb = w('no3', p.no3), gl = !!z.glony?.on; // no3Ryb = limit dla ryb, no3 = cel planu
+    return { p, ec: w('ec', p.start.ec), gh: w('gh', p.start.gh), kh: w('kh', p.start.kh), no3: gl ? Math.min(no3Ryb, GLONY.no3) : no3Ryb, no3Ryb, po4: gl ? Number(z.glony.po4) || GLONY.po4 : null, temp: w('temp', 28.5) };
   };
   const obsada = z => (z.ile > 0 ? litry(z) / z.ile : null);
 
@@ -133,7 +138,7 @@ const Silnik = (() => {
         const caS = ca.filter((x, n) => n === ca.findIndex(y => SKLADNIKI[y].wzor.slice(0, 5) === SKLADNIKI[x].wzor.slice(0, 5))); // chlorek i siarczan po połowie
         const dod = [...caS.map(x => [x, dc / caS.length]), [mg[0], dm], [kh[0], dk]].filter(([x, st]) => x && st > 0.02);
         const ec = w('ec') + dod.reduce((s, [x, st]) => s + st * SKLADNIKI[x].ec, 0), no3 = w('no3');
-        const ok = Math.abs(gh - G) <= tolG && Math.abs(k - K) <= tolK && ec <= ecMax && no3 <= c.no3 / 2 && (G < 1 || udzialCa >= 0.5);
+        const ok = Math.abs(gh - G) <= tolG && Math.abs(k - K) <= tolK && ec <= ecMax && no3 <= c.no3Ryb / 2 && (G < 1 || udzialCa >= 0.5);
         const koszt = (ok ? 0 : 100) + Math.abs(gh - G) / Math.max(1, G) + Math.abs(k - K) / Math.max(1, K) + (G >= 1 ? 0.2 * Math.max(0, udzialCa - 0.85) + Math.max(0, 0.5 - udzialCa) : 0) + Math.max(0, ec / ecMax - 1) + 0.05 * t + 0.08 * b;
         if (!naj || koszt < naj.koszt - 1e-9) naj = { ok, koszt, t, b, o, gh, kh: k, ec, no3, udzialCa, dod };
       }
@@ -210,12 +215,14 @@ const Silnik = (() => {
       w.skladniki = [{ co: 'Woda RO', ile: V, j: 'l' }, { co: M.nazwa, ile: g, j: 'g' }];
       w.ec = k > 0 ? Math.max(c.ec, ro) : null; w.gh = jest(gh) ? (g / V) * gh : null; w.kh = jest(kh) ? (g / V) * kh : null;
     }
+    const zPO4 = m === 'odpad' ? 'odpad' : 'kran', litrow = w.skladniki.find(s => s.co === (m === 'odpad' ? 'Odpad z RO' : 'Kranówka'))?.ile ?? 0;
+    w.po4 = V > 0 ? (litrow / V) * (z[zPO4 + 'PO4'] ?? 0) : 0;
     if (z.chloramina && (m === 'samkran' || m === 'kran' || m === 'odpad' || w.kran > 0)) w.uwagi.push('Kranówka z chloraminą: samo napowietrzanie jej nie usunie. Użyj uzdatniacza, który wiąże też amoniak, np. Aquael Water Defender.');
     return w;
   };
 
   // ── Pomiary ───────────────────────────────────────────────
-  const POLA = ['temp', 'ec', 'ph', 'nh4', 'no2', 'no3', 'kh', 'gh', 'cl'];
+  const POLA = ['temp', 'ec', 'ph', 'nh4', 'no2', 'no3', 'kh', 'gh', 'cl', 'po4'];
   const ostatnie = wpisy => {
     const o = {};
     for (const w of [...wpisy].sort((a, b) => a.t - b.t)) for (const k of POLA) if (jest(w[k])) { if (o[k]) o[k].poprz = undefined; o[k] = { v: w[k], t: w.t, poprz: o[k] && { v: o[k].v, t: o[k].t } }; }
@@ -223,21 +230,21 @@ const Silnik = (() => {
   };
   const NH4_ZERO = 0.05, NO2_ZERO = 0.01;
 
-  // Tempo przyrostu NO₃ (mg/l dziennie) między testami, z uwzględnieniem podmian po drodze
-  const przyrost = (z, wpisy, wlew = 0) => {
-    const V = litry(z), s = [...wpisy].sort((a, b) => a.t - b.t), t = s.filter(w => jest(w.no3)).slice(-4);
+  // Tempo przyrostu NO₃ albo PO₄ (mg/l dziennie) między testami, z uwzględnieniem podmian po drodze
+  const przyrost = (z, wpisy, wlew = 0, zw = 'no3') => { // zw: 'no3' albo 'po4'
+    const V = litry(z), s = [...wpisy].sort((a, b) => a.t - b.t), t = s.filter(w => jest(w[zw])).slice(-4);
     let suma = 0, dni = 0;
     for (let i = 1; i < t.length; i++) {
       const a = t[i - 1], b = t[i], d = (b.t - a.t) / DZIEN;
       if (d < 0.9 || d > 30) continue;
-      let c0 = a.no3, c1 = 0, kiedy = a.t; // stan przy tempie 0 oraz wrażliwość na tempo 1
+      let c0 = a[zw], c1 = 0, kiedy = a.t; // stan przy tempie 0 oraz wrażliwość na tempo 1
       for (const p of s.filter(w => w.typ === 'podmiana' && w.l > 0 && w.t > a.t && w.t <= b.t)) {
         const x = Math.min(1, p.l / V);
         c1 += (p.t - kiedy) / DZIEN; kiedy = p.t;
         c0 = poPodmianie(c0, wlew, x); c1 *= 1 - x;
       }
       c1 += (b.t - kiedy) / DZIEN;
-      if (c1 > 0.05) { suma += ((b.no3 - c0) / c1) * d; dni += d; }
+      if (c1 > 0.05) { suma += ((b[zw] - c0) / c1) * d; dni += d; }
     }
     return dni ? { g: Math.max(0, suma / dni), dni, surowe: suma / dni } : null;
   };
@@ -257,7 +264,7 @@ const Silnik = (() => {
   const harmonogram = (z, wpisy, teraz) => {
     const wiek = z.start ? (teraz - new Date(z.start + 'T12:00').getTime()) / DZIEN : null, doj = dojrzalosc(wpisy), o = ostatnie(wpisy);
     const powod = PROFILE[z.profil]?.odlow ? 'ryby z odłowu' : wiek !== null && wiek < 60 ? 'akwarium ma mniej niż 60 dni' : doj.stan !== 'dojrzaly' ? 'dojrzałość filtra niepotwierdzona (7 dni z NH₄ i NO₂ równym 0)' : null;
-    const lista = Object.entries(HARMONOGRAM).map(([k, d]) => {
+    const lista = Object.entries({ ...HARMONOGRAM, ...(z.glony?.on ? { po4: [GLONY.dni, GLONY.dni] } : {}) }).map(([k, d]) => {
       const co = d[powod ? 1 : 0], t = o[k]?.t ?? null, termin = t === null ? teraz : t + co * DZIEN;
       return { k, co, t, termin, pora: termin - teraz < DZIEN * 0.25 };
     });
@@ -275,12 +282,13 @@ const Silnik = (() => {
 
   // Jeden krok: ile podmienić przy danym stanie wody
   const krok = (s, st) => {
-    const { Cmax, Cin, ECin, g, xmax, baza, kwas, alarm } = s, { C, EC } = st;
+    const { Cmax, Cryb, Cin, ECin, g, xmax, baza, kwas, alarm, fosfor } = s, { C, EC, P } = st;
     let { x, n } = baza;
     if (jest(C) && jest(g) && C > Cmax && C > Cin) x = Math.max(x, (C - Math.max(Cin, Cmax - g * n)) / (C - Cin));
+    if (fosfor && jest(P) && P > fosfor.max && P > fosfor.wlew) x = Math.max(x, (P - Math.max(fosfor.wlew, fosfor.max - fosfor.g * n)) / (P - fosfor.wlew));
     if (alarm) { x = Math.max(x, 0.3); n = 1; }
     const lim = [{ x: xmax, p: xmax < 0.5 ? 'Ryby z odłowu: najwyżej 25% naraz.' : 'Najwyżej połowa wody naraz.' }];
-    if (jest(C) && C > 2 * Cmax) lim.push({ x: 0.3, p: 'Azotany są wysokie, więc schodzimy stopniowo, po najwyżej 30%.' });
+    if (jest(C) && C > 2 * Cryb) lim.push({ x: 0.3, p: 'Azotany są wysokie, więc schodzimy stopniowo, po najwyżej 30%.' });
     if (jest(EC) && jest(ECin) && Math.abs(EC - ECin) > 1) lim.push({ x: (0.2 * EC) / Math.abs(EC - ECin), p: 'Przewodność nie zmieni się o więcej niż 20% naraz.' });
     if (kwas) lim.push({ x: 0.125, p: kwas });
     const naj = lim.reduce((a, b) => (b.x < a.x ? b : a));
@@ -289,7 +297,8 @@ const Silnik = (() => {
     return { x: zakres(x, 0.05, 0.9), n, uciety, powod: uciety ? naj.p : null };
   };
 
-  const plan = (z, wpisy, teraz) => {
+  const plan = (zb, wpisy, teraz) => {
+    let z = zb;
     const V = litry(z), c = cele(z), o = ostatnie(wpisy), kar = karmienie(z);
     const swieze = (k, d) => o[k] && teraz - o[k].t <= d * DZIEN ? o[k].v : null;
     const ph = o.ph?.v ?? null, nh4 = swieze('nh4', 7), no2 = swieze('no2', 7), t = o.temp?.v ?? c.temp;
@@ -297,14 +306,21 @@ const Silnik = (() => {
     const kwas = jest(ph) && ph < 6.5 && !c.p.odlow && (nh4 === null || nh4 > NH4_ZERO)
       ? nh4 === null ? 'Woda jest kwaśna, a nie ma świeżego pomiaru NH₄. Duża podmiana mogłaby podnieść pH i uwolnić toksyczny amoniak.'
         : 'W kwaśnej wodzie jest NH₄. Duża podmiana mogłaby podnieść pH i uwolnić toksyczny amoniak.' : null;
+    const nh3 = jest(nh4) && jest(ph) ? nh4 * udzialNH3(ph, t) : null;
+    const alarm = (jest(nh4) && nh4 >= 1) || (jest(nh3) && nh3 >= 0.02) || (jest(no2) && no2 > NO2_ZERO);
+    // Bezpieczeństwo ryb ma pierwszeństwo: przy alarmie przełącznik glonów nie wpływa na plan
+    const glonyStop = !!z.glony?.on && !!(kwas || alarm);
+    if (glonyStop) { z = bezGlonow(z); Object.assign(c, cele(z)); }
     // Wtedy przepis z czystych składników jest bez sody, bo podniosłaby pH
     let w = przepis(z, 100), zw = z, bezSody = false;
     if (kwas && (z.metoda === 'dom' || z.metoda === 'zwiazki') && !w.brak && w.kh > 0) {
       const z0 = { ...z, cele: { ...z.cele, kh: 0 } }, w0 = przepis(z0, 100);
       if (!w0.brak && w0.kh < w.kh) { w = w0; zw = z0; bezSody = true; }
     }
-    const Cin = w.no3 || 0, ECin = w.ec ?? (w.brak ? c.ec : null), pr = przyrost(z, wpisy, Cin), g = pr ? pr.g : null;
-    const nh3 = jest(nh4) && jest(ph) ? nh4 * udzialNH3(ph, t) : null;
+    const Cin = w.no3 || 0, ECin = w.ec ?? (w.brak ? c.ec : null);
+    const glonyWoda = c.no3 < c.no3Ryb && c.no3 <= Cin; // nowa woda ma za dużo NO₃ na niższy cel, więc zostaje limit dla ryb
+    if (glonyWoda) c.no3 = c.no3Ryb;
+    const pr = przyrost(z, wpisy, Cin), g = pr ? pr.g : null;
     const xmax = c.p.odlow ? 0.25 : 0.5;
 
     let baza, zrodlo, niewykonalne = false;
@@ -315,8 +331,18 @@ const Silnik = (() => {
       niewykonalne = !n;
     } else { zrodlo = 'start'; baza = start(z); niewykonalne = c.no3 <= Cin; }
 
-    const alarm = (jest(nh4) && nh4 >= 1) || (jest(nh3) && nh3 >= 0.02) || (jest(no2) && no2 > NO2_ZERO);
-    const s = { Cmax: c.no3, Cin, ECin, g, xmax, baza, kwas, alarm };
+    // Fosforany z testów: plan spełnia ostrzejszy z dwóch celów, o ile podmiany w ogóle dają radę
+    const Pin = w.po4 || 0, gP = c.po4 ? przyrost(z, wpisy, Pin, 'po4')?.g ?? null : null, luz = c.po4 - Pin;
+    const po4Nierealne = !!c.po4 && (luz <= 0 || (gP ?? 0) / luz > xmax);
+    let fosfor = null, przezPO4 = false;
+    if (c.po4 && !po4Nierealne) {
+      fosfor = { max: c.po4, wlew: Pin, g: gP ?? 0 };
+      if (gP > 0) {
+        const nP = [7, 4, 3, 2, 1].find(n => (gP * n) / luz <= xmax), n = Math.min(baza.n, nP), x = Math.min(xmax, Math.max((baza.x * n) / baza.n, (gP * n) / luz));
+        przezPO4 = n < baza.n || x > baza.x + 0.005; baza = { n, x };
+      }
+    }
+    const s = { Cmax: c.no3, Cryb: c.no3Ryb, fosfor, Cin, ECin, g, xmax, baza, kwas, alarm };
 
     // stan „na teraz”: ostatni test + przyrost − podmiany po teście
     const teraz0 = (k, tempo, wlew) => {
@@ -327,7 +353,7 @@ const Silnik = (() => {
       }
       return v + (tempo * Math.max(0, teraz - k0)) / DZIEN;
     };
-    const C = teraz0('no3', g ?? 0, Cin), EC = teraz0('ec', 0, ECin), kr = krok(s, { C, EC });
+    const C = teraz0('no3', g ?? 0, Cin), EC = teraz0('ec', 0, ECin), P = c.po4 ? teraz0('po4', gP ?? 0, Pin) : null, kr = krok(s, { C, EC, P });
     const ost = wpisy.filter(q => q.typ === 'podmiana').sort((a, b) => b.t - a.t)[0] || null;
     let termin = ost ? ost.t + kr.n * DZIEN : teraz;
     if (jest(C) && g > 0 && !kwas) termin = Math.min(termin, teraz + Math.max(0, (c.no3 - C) / g) * DZIEN);
@@ -335,19 +361,20 @@ const Silnik = (() => {
     const l = Math.max(1, Math.round(V * kr.x));
 
     // ile pokarmu udźwignie podmiana 50% co 2 dni (odłów: 25% co 2 dni)
-    const gmax = (xmax / 2) * Math.max(0, c.no3 - Cin), naGram = kar.g ? kar.no3 / kar.g : 0;
+    const gmax = (xmax / 2) * Math.max(0, c.no3Ryb - Cin), naGram = kar.g ? kar.no3 / kar.g : 0;
     const gKar = g ?? kar.no3, karmMax = kar.g && gKar > 0 ? (g !== null ? (kar.g * gmax) / g : gmax / naGram) : null;
-    return { V, l, zw, bezSody, x: kr.x, n: kr.n, termin, zrodlo, powod: kr.powod, uciety: kr.uciety, niewykonalne, kwas, alarm, g, gKarm: kar.no3, C, EC, ECin, Cin, nh3, ost, karmMax, s, po: { ec: jest(EC) && jest(ECin) ? poPodmianie(EC, ECin, kr.x) : null, no3: jest(C) ? poPodmianie(C, Cin, kr.x) : null } };
+    return { V, l, zw, zef: z, limit: c.no3, limitRyb: c.no3Ryb, glonyStop, glonyWoda, P, Pin, gP, po4Nierealne, przezPO4, bezSody, x: kr.x, n: kr.n, termin, zrodlo, powod: kr.powod, uciety: kr.uciety, niewykonalne, kwas, alarm, g, gKarm: kar.no3, C, EC, ECin, Cin, nh3, ost, karmMax, s, po: { ec: jest(EC) && jest(ECin) ? poPodmianie(EC, ECin, kr.x) : null, no3: jest(C) ? poPodmianie(C, Cin, kr.x) : null } };
   };
 
   // Prognoza: te same reguły powtarzane w kolejnych dniach. zwyczaj = {x, n} do porównania.
   const prognoza = (p, dni, zwyczaj) => {
     const tor = regula => {
-      const pkt = []; let C = p.C, EC = p.EC, nast = 0;
+      const pkt = []; let C = p.C, EC = p.EC, P = p.P, nast = 0;
       for (let d = 0; d <= dni; d++) {
         if (d && jest(C)) C += p.g ?? 0;
+        if (d && jest(P)) P += p.gP ?? 0;
         pkt.push({ d, no3: C, ec: EC });
-        if (d >= nast - 1e-9) { const r = regula({ C, EC }); if (jest(C)) C = poPodmianie(C, p.Cin, r.x); if (jest(EC) && jest(p.ECin)) EC = poPodmianie(EC, p.ECin, r.x); nast = Math.max(d + 1, nast + r.n); }
+        if (d >= nast - 1e-9) { const r = regula({ C, EC, P }); if (jest(P)) P = poPodmianie(P, p.Pin, r.x); if (jest(C)) C = poPodmianie(C, p.Cin, r.x); if (jest(EC) && jest(p.ECin)) EC = poPodmianie(EC, p.ECin, r.x); nast = Math.max(d + 1, nast + r.n); }
       }
       return pkt;
     };
@@ -369,7 +396,8 @@ const Silnik = (() => {
     if (k === 'temp') return v < 27 || v > 32 ? 'alarm' : poza(p.temp) ? 'info' : 'ok';
     if (k === 'nh4') return v >= 1 ? 'alarm' : v > NH4_ZERO ? 'uwaga' : 'ok';
     if (k === 'no2') return v > NO2_ZERO ? 'alarm' : 'ok';
-    if (k === 'no3') return v > 2 * c.no3 ? 'alarm' : v > c.no3 ? 'uwaga' : 'ok';
+    if (k === 'no3') return v > 2 * c.no3Ryb ? 'alarm' : v > c.no3Ryb ? 'uwaga' : v > c.no3 ? 'info' : 'ok';
+    if (k === 'po4') return c.po4 && v > c.po4 ? 'uwaga' : 'ok'; // bez przełącznika tylko zapis, bez ocen
     if (k === 'ph') return poza(p.ph, 0.5) ? 'uwaga' : poza(p.ph) ? 'info' : 'ok';
     if (k === 'kh') return p.odlow || !p.kh[0] ? (v > p.kh[1] + 1 ? 'info' : 'ok') : v < 1 ? 'uwaga' : poza(p.kh) ? 'info' : 'ok';
     if (k === 'ec') return p.odlow || z.profil === 'tarlo' ? (v > p.ec[1] * 1.25 ? 'uwaga' : poza(p.ec) ? 'info' : 'ok') : v > 1200 ? 'uwaga' : poza(p.ec) ? 'info' : 'ok';
@@ -377,7 +405,7 @@ const Silnik = (() => {
   };
 
   const ostrzezenia = (z, wpisy, teraz) => {
-    const o = ostatnie(wpisy), p = plan(z, wpisy, teraz), c = cele(z), a = [], f1 = (v, m = 1) => v.toLocaleString('pl-PL', { maximumFractionDigits: m });
+    const o = ostatnie(wpisy), p = plan(z, wpisy, teraz), c = cele(p.zef), a = [], f1 = (v, m = 1) => v.toLocaleString('pl-PL', { maximumFractionDigits: m });
     const dod = (poz, tytul, tresc) => a.push({ poz, tytul, tresc });
     const ph = o.ph?.v, nh4 = o.nh4?.v, odlow = c.p.odlow;
     if (o.no2 && o.no2.v > NO2_ZERO) dod('alarm', `Azotyny ${f1(o.no2.v, 2)} mg/l`, `Zmniejsz karmienie, podmieniaj codziennie i testuj co dzień. Szybki oddech lub łapanie powietrza to objawy zatrucia.${(o.cl?.v ?? 0) < 20 ? ' W wodzie z RO brakuje chlorków, które osłaniają skrzela, więc ryzyko jest większe.' : ''}`);
@@ -386,7 +414,7 @@ const Silnik = (() => {
     if (p.kwas) dod('alarm', 'Nie podnoś teraz pH', `${p.kwas} ${jest(nh4) && p.kwas.startsWith('W ') ? `Przy pH 7 z tego NH₄ byłoby ${f1(nh4 * udzialNH3(7, c.temp), 3)} mg/l NH₃.` : 'Zmierz NH₄, zanim użyjesz sody, preparatu pH+ albo kranówki.'} Do małych podmian najlepsza jest sól mineralna bez KH.`);
     const dp = o.ph?.poprz; if (dp && o.ph.t - dp.t <= 1.5 * DZIEN && Math.abs(o.ph.v - dp.v) >= 0.5) dod('alarm', `pH zmieniło się o ${f1(Math.abs(o.ph.v - dp.v))} w ciągu doby`, 'Sprawdź KH i nie rób kolejnych zmian, dopóki pH się nie ustabilizuje.');
     if (o.temp && ocena('temp', o.temp.v, z) === 'alarm') dod('alarm', `Temperatura ${f1(o.temp.v)}°C`, 'Bezpieczny zakres w aplikacji to 27–32°C. Zmieniaj ją powoli i sprawdź grzałkę.');
-    if (jest(p.C) && p.C > c.no3) dod(p.C > 2 * c.no3 ? 'alarm' : 'uwaga', `Azotany około ${f1(p.C, 0)} mg/l, limit ${f1(c.no3, 0)}`, 'Plan podmian sprowadza je stopniowo. Odsysaj resztki przy każdej podmianie.');
+    if (jest(p.C) && p.C > c.no3Ryb) dod(p.C > 2 * c.no3Ryb ? 'alarm' : 'uwaga', `Azotany około ${f1(p.C, 0)} mg/l, limit ${f1(c.no3Ryb, 0)}`, 'Plan podmian sprowadza je stopniowo. Odsysaj resztki przy każdej podmianie.');
     const nitr = p.g ?? p.gKarm, zuzycie = 0.09 * nitr;
     if (!odlow && o.kh && c.p.kh[0] > 0) {
       const dni = (o.kh.v - 1) / zuzycie;
@@ -406,6 +434,50 @@ const Silnik = (() => {
     return a.sort((x, y) => r[x.poz] - r[y.poz]);
   };
 
-  return { DZIEN, PROFILE, MINERALY, POKARMY, OSLONY, WYSTROJE, METODY, SKLADNIKI, KSZTALTY, POLA, HARMONOGRAM, jest, brutto, powierzchnia, litry, cele, obsada, gramy, bialko, karmienie, udzialNH3, poPodmianie, parowanieWzor, parowanie, przepis, ostatnie, przyrost, dojrzalosc, harmonogram, plan, prognoza, filtracja, ocena, ostrzezenia };
+  // ── Ogranicz glony ────────────────────────────────────────
+  const RODZAJE = {
+    zielony: ['Zielony nalot', 'Ścieraj go z szyb przy podmianie. Cienka warstwa jest normalna i rybom nie szkodzi.'],
+    brazowy: ['Brązowy nalot (okrzemki)', 'Jest częsty w młodym akwarium. Ścieraj go i poczekaj, a jeśli używasz kranówki, sprawdź w niej krzemiany.'],
+    nitki: ['Nitki', 'Wybierz je ręcznie, usuń stare liście i resztki, skróć światło.'],
+    krasnorosty: ['Krasnorosty', 'Usuń porośnięte stare liście i resztki, skróć światło i sprawdź, czy filtr nie jest zapchany.'],
+    sinice: ['Sinice, śliska niebieskozielona powłoka', 'Odessij je, popraw przepływ w tym miejscu i sprawdź NO₃. Sinicom sprzyjają azotany bliskie zera.'],
+    woda: ['Zielona woda', 'Pomaga lampa UV i zaciemnienie. UV nie działa na glony na szybach i korzeniach. W czasie zaciemnienia mocno napowietrzaj.'],
+  };
+  const OCENY = ['brak', 'mało', 'średnio', 'dużo'];
+  const MOC = { '': 'Nie wiem', slabe: 'Słabe', srednie: 'Średnie', mocne: 'Mocne' };
+  // Zwraca null przy wyłączonym przełączniku. rady: [{ stan: 'zrob' | 'ok' | 'info', tytul, tresc }] od najważniejszej
+  const glony = (z, wpisy, teraz) => {
+    if (!z.glony?.on) return null;
+    const g = z.glony, p = plan(z, wpisy, teraz), c = cele(z), o = ostatnie(wpisy), rady = [], f1 = (v, m = 1) => v.toLocaleString('pl-PL', { maximumFractionDigits: m });
+    const dod = (stan, tytul, tresc) => rady.push({ stan, tytul, tresc }), ph = o.ph?.v;
+    const oceny = wpisy.filter(w => jest(w.glony)).sort((a, b) => b.t - a.t), cel = z.rosliny ? GLONY.godz : GLONY.godzBez;
+
+    if (!jest(g.godz)) dod('zrob', `Świeć najwyżej ${cel} godzin dziennie`, 'Światło hamuje glony najpewniej i nie wymaga głodzenia ryb. Wpisz w zakładce Akwarium, ile teraz świecisz.');
+    else if (g.godz > cel) dod('zrob', `Skróć światło z ${f1(g.godz)} do ${cel} godzin dziennie`, z.rosliny ? 'Skracaj o godzinę na tydzień i patrz, jak znoszą to rośliny.' : 'Bez roślin światło jest potrzebne tylko do oglądania ryb.');
+    else dod('ok', `Światło ${f1(g.godz)} godzin dziennie`, `Mieści się w celu do ${cel} godzin.`);
+    if (g.moc === 'mocne') dod('zrob', 'Przyciemnij lampę', 'Glony rosną wolniej przy słabszym świetle. Zmniejszaj moc stopniowo.');
+    if (g.slonce) dod('zrob', 'Zasłoń akwarium od słońca', 'Słońce z okna dokłada godziny światła, których lampa nie pokazuje.');
+
+    if (p.glonyStop) dod('info', 'Plan podmian na razie pomija glony', `Najpierw bezpieczeństwo ryb: ${p.kwas ? 'woda jest kwaśna i trzeba wyjaśnić NH₄' : 'NH₄ albo NO₂ są za wysokie'}. Zajmij się ostrzeżeniami, a cele dla glonów wrócą same. Nie czyść teraz filtra z powodu glonów.`);
+    else {
+      if (!o.po4) dod('zrob', 'Zmierz PO₄', `Cel to najwyżej ${f1(c.po4, 2)} mg/l. Mierz raz w tygodniu, przed podmianą.`);
+      else if (p.po4Nierealne) dod('info', `Podmiany nie utrzymają PO₄ poniżej ${f1(c.po4, 2)} mg/l`, p.Pin >= c.po4 ? `Nowa woda ma już około ${f1(p.Pin, 2)} mg/l. Daj w niej więcej RO.` : `Fosforany rosną o około ${f1(p.gP, 2)} mg/l dziennie, więc plan ich nie goni. Więcej dadzą krótsze światło i odsysanie resztek.`);
+      else if (p.P > c.po4) dod('zrob', `PO₄ około ${f1(p.P, 2)} mg/l, cel ${f1(c.po4, 2)}`, 'Plan podmian już to uwzględnia. Fosforany pochodzą głównie z pokarmu i resztek.');
+      else dod('ok', `PO₄ około ${f1(p.P, 2)} mg/l`, `Mieści się w celu ${f1(c.po4, 2)} mg/l.`);
+      if (o.po4 && o.po4.v > c.po4) dod('info', 'Wkład wiążący fosforany to dodatek', `Sięgnij po niego dopiero po skróceniu światła i odessaniu resztek.${!jest(ph) || ph < 6.5 ? ' W kwaśnej wodzie wybierz wkład żelazowy, bo glinowy może uwalniać glin.' : ''}`);
+      if (p.glonyWoda) dod('info', `Nowa woda ma za dużo NO₃ na cel ${GLONY.no3} mg/l`, `Ma około ${f1(p.Cin, 0)} mg/l, dlatego plan trzyma zwykły limit ${f1(p.limit, 0)} mg/l. Daj w niej więcej RO.`);
+      else if (p.niewykonalne && jest(p.g)) dod('info', `Podmiany nie utrzymają NO₃ poniżej ${f1(p.limit, 0)} mg/l`, `Azotany rosną o ${f1(p.g)} mg/l dziennie. Plan podaje najwięcej, ile jest bezpieczne dla ryb.`);
+      if (jest(p.C) && p.C < GLONY.no3min) dod('info', `NO₃ około ${f1(p.C, 0)} mg/l, niżej nie schodź`, `Azotany bliskie zera sprzyjają sinicom${z.rosliny ? ' i szkodzą roślinom' : ''}. Trzymaj ${GLONY.no3min}–${f1(c.no3, 0)} mg/l.`);
+      if (!c.p.mlode && ((jest(p.C) && p.C > c.no3) || p.P > c.po4)) dod('info', 'Sprawdź, czy pokarm nie zostaje', 'Podawaj tyle, ile ryby zjadają od razu. Jeśli nic nie zostaje, nie zmniejszaj porcji z powodu glonów.');
+    }
+    const dno = wpisy.filter(w => w.typ === 'serwis' && w.co === 'dno').sort((a, b) => b.t - a.t)[0], dnoPora = !dno || teraz - dno.t >= GLONY.dni * DZIEN;
+    dod(dnoPora ? 'zrob' : 'ok', dnoPora ? `Odessij resztki${z.rosliny ? ' i usuń stare liście' : ''}` : 'Resztki odessane w tym tygodniu', `Rób to przy każdej podmianie, a co najmniej raz w tygodniu.${p.glonyStop ? '' : ' Gąbkę na wlocie i prefiltr płucz w wodzie z akwarium.'}`);
+    if (oceny[0]?.glony > 0 && RODZAJE[oceny[0].rodzaj]) dod(['zielony', 'brazowy'].includes(oceny[0].rodzaj) ? 'info' : 'zrob', RODZAJE[oceny[0].rodzaj][0], RODZAJE[oceny[0].rodzaj][1]);
+    if ((o.kh?.v ?? c.kh) < 3) dod('info', 'Nie używaj środków z miedzią', 'Przy KH poniżej 3 miedź może zabić ryby. Sprawdź skład każdego preparatu na glony i ślimaki.');
+    const r = { zrob: 0, info: 1, ok: 2 }, bez = plan(bezGlonow(z), wpisy, teraz);
+    return { rady: rady.sort((a, b) => r[a.stan] - r[b.stan]), plan: p, bez, oceny, ocenPora: !oceny[0] || teraz - oceny[0].t >= GLONY.dni * DZIEN, dnoPora };
+  };
+
+  return { GLONY, RODZAJE, OCENY, MOC, glony, bezGlonow, DZIEN, PROFILE, MINERALY, POKARMY, OSLONY, WYSTROJE, METODY, SKLADNIKI, KSZTALTY, POLA, HARMONOGRAM, jest, brutto, powierzchnia, litry, cele, obsada, gramy, bialko, karmienie, udzialNH3, poPodmianie, parowanieWzor, parowanie, przepis, ostatnie, przyrost, dojrzalosc, harmonogram, plan, prognoza, filtracja, ocena, ostrzezenia };
 })();
 if (typeof module !== 'undefined') module.exports = Silnik;

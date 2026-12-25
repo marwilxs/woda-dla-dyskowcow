@@ -52,5 +52,7 @@ console.log(n,'sprawdzeń OK');
 {
   const fs = require('fs'), stopka = fs.readFileSync(__dirname + '/index.html', 'utf8').match(/id="wersja">wersja ([\d.]+)</)?.[1], zmiany = fs.readFileSync(__dirname + '/ZMIANY.md', 'utf8').match(/^## ([\d.]+)/m)?.[1];
   if (!stopka || stopka !== zmiany) { console.error(`Wersja w stopce (${stopka}) i w ZMIANY.md (${zmiany}) różnią się`); process.exit(1); }
+  const pliki = [...fs.readFileSync(__dirname + '/index.html', 'utf8').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
+  if (!pliki.length || pliki.some(p => !p.endsWith('.js?v=' + stopka))) { console.error('Skrypty w index.html muszą mieć ?v=' + stopka, pliki); process.exit(1); }
   console.log('wersja ' + stopka);
 }

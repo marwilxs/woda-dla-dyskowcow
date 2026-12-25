@@ -38,7 +38,7 @@ Bez logowania dane zapisują się tylko w danej przeglądarce. Po zalogowaniu ko
 | `firestore.rules` | reguły dostępu do bazy |
 | `index.html` | układ i style |
 | `obraz-*.webp` | zrzuty ekranu do instrukcji |
-| `ZMIANY.md` | lista wersji; numer jest też w stopce `index.html` |
+| `ZMIANY.md` | lista wersji; ten sam numer jest w stopce `index.html` i w adresach skryptów (`?v=`) |
 | `test.js` | testy wzorów: `node test.js` |
 
 ## Zastrzeżenie

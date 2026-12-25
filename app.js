@@ -341,7 +341,7 @@ async function aktualizuj(b) {
   try {
     if (strona) {
       // odśwież w pamięci przeglądarki wszystkie pliki, żeby stara i nowa wersja się nie zmieszały
-      const pliki = ['./', 'index.html', 'chmura.js', 'config.js', ...[...strona.matchAll(/(?:src|href)="([\w-]+\.(?:js|webp|png|webmanifest))"/g)].map(m => m[1])];
+      const pliki = ['./', 'index.html', 'chmura.js?v=' + wersjaZ(strona), 'config.js', ...[...strona.matchAll(/(?:src|href)="([\w-]+\.(?:js\?v=[\d.]+|webp|png|webmanifest))"/g)].map(m => m[1])];
       const odp = await Promise.all([...new Set(pliki)].map(p => fetch(p, { cache: 'reload' })));
       if (odp.some(r => !r.ok)) throw new Error('plik');
       await Promise.race([oproznij(), new Promise(r => setTimeout(r, 3000))]); location.reload(); return;
@@ -468,7 +468,7 @@ async function wylogujSie() {
 }
 async function startKonta() {
   if (!(await import('./config.js').catch(() => null))?.firebaseConfig) return zLokalnych(); // bez skonfigurowanej bazy działa jak dotąd
-  try { chmura = await import('./chmura.js'); } catch { // bez internetu albo plik otwarty z dysku
+  try { chmura = await import('./chmura.js?v=' + $('#wersja').textContent.replace('wersja ', '')); } catch { // bez internetu albo plik otwarty z dysku
     if (!pam.get('dyskowce-konto')) return zLokalnych();
     stan('Brak połączenia'); $('#laduje').innerHTML = '<p>Nie mogę połączyć się z Twoim kontem. Sprawdź internet i odśwież stronę.</p>'; return;
   }

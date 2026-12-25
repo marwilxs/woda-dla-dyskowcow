@@ -44,8 +44,16 @@ const Silnik = (() => {
   const WYSTROJE = { szklo: ['Gołe szkło', 0.9], doniczki: ['Gołe dno, rośliny w doniczkach', 0.85], ozdobne: ['Ozdobne', 0.8] }; // udział netto: propozycja
   const METODY = { sol: 'RO + sól mineralna', kran: 'RO + kranówka', odpad: 'RO + odpad z RO', zwiazki: 'RO + czyste związki', samkran: 'Sama kranówka', dom: 'To, co mam w domu' };
 
+  // udział w prostokącie długość × szerokość, gdy nie znamy litrów (z litrów podawanych przez sprzedawców podobnych modeli)
+  const KSZTALTY = { prostokat: ['Prostokątny', 1], narozne: ['Narożny, delta', 0.61], owal: ['Z wygiętą przednią szybą', 0.88], inny: ['Inny, wpisz pojemność', 1] };
+
   // ── Zbiornik ──────────────────────────────────────────────
-  const brutto = z => (z.dl * z.szer * z.wys) / 1000 || 0;
+  // Pojemność i powierzchnia: litry podane przez producenta mają pierwszeństwo przed wymiarami
+  const brutto = z => (jest(z.poj) && z.poj > 0 ? z.poj : (z.dl * z.szer * z.wys * (KSZTALTY[z.ksztalt] || KSZTALTY.prostokat)[1]) / 1000 || 0);
+  const powierzchnia = z => { // cm²
+    const k = KSZTALTY[z.ksztalt] || KSZTALTY.prostokat;
+    return (k === KSZTALTY.prostokat ? z.dl * z.szer : jest(z.poj) && z.poj > 0 && z.wys > 0 ? Math.min((z.poj * 1000) / z.wys, z.dl * z.szer) : z.dl * z.szer * k[1]) || 0;
+  };
   const litry = z => (jest(z.netto) && z.netto > 0 ? z.netto : Math.round(brutto(z) * (WYSTROJE[z.wystroj] || WYSTROJE.ozdobne)[1]));
   const cele = z => {
     const p = PROFILE[z.profil] || PROFILE.dorosle, c = z.cele || {};
@@ -70,7 +78,7 @@ const Silnik = (() => {
   // ── Parowanie ─────────────────────────────────────────────
   const wilg = (t, rh) => { const p = 610.94 * Math.exp((17.625 * t) / (t + 243.04)) * rh; return (0.622 * p) / (101325 - p); };
   const parowanieWzor = z => {
-    const e = 25 * ((z.dl * z.szer) / 10000) * (wilg(cele(z).temp, 1) - wilg(z.pokojT ?? 22, (z.pokojRH ?? 50) / 100)) * 24;
+    const e = 25 * (powierzchnia(z) / 10000) * (wilg(cele(z).temp, 1) - wilg(z.pokojT ?? 22, (z.pokojRH ?? 50) / 100)) * 24;
     return Math.max(0, e || 0) * (OSLONY[z.oslona] || OSLONY.otwarte)[1];
   };
   const parowanie = (z, wpisy) => {
@@ -398,6 +406,6 @@ const Silnik = (() => {
     return a.sort((x, y) => r[x.poz] - r[y.poz]);
   };
 
-  return { DZIEN, PROFILE, MINERALY, POKARMY, OSLONY, WYSTROJE, METODY, SKLADNIKI, POLA, HARMONOGRAM, jest, brutto, litry, cele, obsada, gramy, bialko, karmienie, udzialNH3, poPodmianie, parowanieWzor, parowanie, przepis, ostatnie, przyrost, dojrzalosc, harmonogram, plan, prognoza, filtracja, ocena, ostrzezenia };
+  return { DZIEN, PROFILE, MINERALY, POKARMY, OSLONY, WYSTROJE, METODY, SKLADNIKI, KSZTALTY, POLA, HARMONOGRAM, jest, brutto, powierzchnia, litry, cele, obsada, gramy, bialko, karmienie, udzialNH3, poPodmianie, parowanieWzor, parowanie, przepis, ostatnie, przyrost, dojrzalosc, harmonogram, plan, prognoza, filtracja, ocena, ostrzezenia };
 })();
 if (typeof module !== 'undefined') module.exports = Silnik;

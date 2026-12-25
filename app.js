@@ -51,17 +51,23 @@ async function usunWpis(id) {
   try { await kolW.doc(id).delete(); } catch (e) { st.wp = byl; rysuj(); blad(e); }
 }
 const NOWE = () => ({ nazwa: 'Moje akwarium', start: lokalna(Date.now()).slice(0, 10), dl: 120, szer: 50, wys: 50, netto: null, wystroj: 'ozdobne', podloze: '', rosliny: true, drewno: false, skaly: false, oslona: 'otwarte', pokojT: 22, pokojRH: 50, profil: 'dorosle', ile: 5, dlRyb: 12, inne: '', pokarmy: [{ typ: 'granulat', jak: 'g', g: 5, d: null, h: null, szt: 1, proc: null }], filtry: [{ typ: 'kubelek', nazwa: '', media: null, przeplyw: null, zmierzony: null }], prefiltr: false, napow: true, uv: false, gabkaDni: 7, prefDni: 30, kubDni: 150, metoda: 'sol', mineral: '', roEC: 10, miernik: 0.5, cele: {}, utw: Date.now() });
+// Gotowe modele akwariów
+const opcjeAkw = w => `<option value="">Inne, wpiszę wymiary</option>${Akwaria.GRUPY.map(g => `<optgroup label="${g}">${Akwaria.LISTA.filter(x => x.grupa === g).map(x => `<option value="${x.id}"${x.id === w ? ' selected' : ''}>${x.nazwa}</option>`).join('')}</optgroup>`).join('')}`;
+const zModelu = (a, id) => { // wpisana woda netto zostaje, jeśli zbiornik ma tę samą pojemność
+  const m = Akwaria.znajdz(id); if (!m) return { model: '', ...((a.ksztalt || 'prostokat') === 'prostokat' ? { poj: null } : {}) };
+  return { model: id, dl: m.dl, szer: m.szer, wys: m.wys, poj: m.poj, ksztalt: m.ksztalt, netto: Math.abs(S.brutto(a) / m.poj - 1) < 0.01 ? a.netto ?? null : null };
+};
 // Okno z nazwą: przy zakładaniu akwarium i przy zmianie nazwy
 function oknoNazwy(nowe) {
   dlgW = { typ: nowe ? 'nowe' : 'nazwa' };
-  $('#fdlg').innerHTML = `<h2 id="dlg-t">${nowe ? 'Nowe akwarium' : 'Zmień nazwę'}</h2><label for="d-nazwa">Nazwa akwarium<input id="d-nazwa" name="nazwa" maxlength="60" placeholder="np. Salon 240 l" value="${nowe ? '' : esc(z().nazwa)}"></label><p id="d-blad" class="alarm" role="alert"></p><div class="rzad"><button class="g" value="ok">${nowe ? 'Dodaj' : 'Zapisz'}</button><button type="button" data-a="zamknij">Anuluj</button></div>`;
+  $('#fdlg').innerHTML = `<h2 id="dlg-t">${nowe ? 'Nowe akwarium' : 'Zmień nazwę'}</h2><label for="d-nazwa">Nazwa akwarium<input id="d-nazwa" name="nazwa" maxlength="60" placeholder="np. Salon 240 l" value="${nowe ? '' : esc(z().nazwa)}"></label>${nowe ? `<label for="d-model">Jaki to zbiornik<select id="d-model" name="model">${opcjeAkw('')}</select></label>` : ''}<p id="d-blad" class="alarm" role="alert"></p><div class="rzad"><button class="g" value="ok">${nowe ? 'Dodaj' : 'Zapisz'}</button><button type="button" data-a="zamknij">Anuluj</button></div>`;
   $('#dlg').showModal(); $('#d-nazwa').select();
 }
 function zmienNazwe(nazwa) {
   st.zb = st.zb.map(a => (a.id === st.id ? { ...a, nazwa } : a)); zapiszPola(st.id, { nazwa }); formularze(); rysuj();
 }
-async function dodaj(nazwa) {
-  const id = nowyId(), n = { ...NOWE(), nazwa };
+async function dodaj(nazwa, model) {
+  const id = nowyId(), n = { ...NOWE(), nazwa, ...(model ? zModelu(NOWE(), model) : {}) };
   st.zb = [...st.zb, { ...n, id }]; wybierz(id); location.hash = 'akwarium';
   if (st.zrodlo !== 'db') return void lokalnie();
   try { await kolZ.doc(id).set(n); } catch (e) { st.zb = st.zb.filter(a => a.id !== id); wybierz(st.zb[0]?.id ?? null); blad(e); }
@@ -83,7 +89,7 @@ function formularze() {
   listaZb();
   const a = z(); if (!a) return;
   $('#fzb').innerHTML = `
-  <fieldset><legend>Zbiornik</legend><div class="siatka">${tekst('nazwa', 'Nazwa')}${tekst('start', 'Data założenia', 'date')}${pole('dl', 'Długość', 'cm')}${pole('szer', 'Szerokość', 'cm')}${pole('wys', 'Wysokość', 'cm')}${pole('netto', 'Woda netto', 'l', 'policzę sam')}${wybor('wystroj', 'Rodzaj', pary(S.WYSTROJE, x => x[0]))}${tekst('podloze', 'Podłoże (nazwa, grubość)')}</div><div class="rzad" style="gap:4px 24px;margin-top:10px">${ptak('rosliny', 'Rośliny')}${ptak('drewno', 'Korzenie lub drewno')}${ptak('skaly', 'Skały')}</div><p class="maly2" id="netto-op"></p></fieldset>
+  <fieldset><legend>Zbiornik</legend><label for="z-model" style="max-width:560px;margin-bottom:14px">Model akwarium<select id="z-model" data-z="model" data-t="t">${opcjeAkw(a.model)}</select></label><div class="siatka">${tekst('nazwa', 'Nazwa')}${tekst('start', 'Data założenia', 'date')}${pole('dl', 'Długość', 'cm')}${pole('szer', 'Szerokość', 'cm')}${pole('wys', 'Wysokość', 'cm')}${wybor('ksztalt', 'Kształt', pary(S.KSZTALTY, x => x[0]))}${(a.ksztalt || 'prostokat') !== 'prostokat' ? pole('poj', 'Pojemność brutto', 'l', 'oszacuję') : ''}${pole('netto', 'Woda netto', 'l', 'policzę sam')}${wybor('wystroj', 'Rodzaj', pary(S.WYSTROJE, x => x[0]))}${tekst('podloze', 'Podłoże (nazwa, grubość)')}</div><div class="rzad" style="gap:4px 24px;margin-top:10px">${ptak('rosliny', 'Rośliny')}${ptak('drewno', 'Korzenie lub drewno')}${ptak('skaly', 'Skały')}</div><p class="maly2" id="netto-op"></p></fieldset>
   <fieldset><legend>Ryby</legend><div class="siatka">${wybor('profil', 'Jakie dyskowce', pary(S.PROFILE))}${pole('ile', 'Liczba dyskowców')}${pole('dlRyb', 'Średnica ryb', 'cm')}</div><div style="margin-top:14px">${tekst('inne', 'Pozostałe ryby')}</div></fieldset>
   <fieldset><legend>Pokarm na jeden dzień</legend><p>Białko i azot policzę z rodzaju pokarmu.</p>${(a.pokarmy || []).map((p, i) => `<div class="wiersz">${wybor(`pokarmy.${i}.typ`, 'Pokarm', pary(S.POKARMY))}${p.typ === 'inny' ? pole(`pokarmy.${i}.proc`, 'Białko', '%') : ''}${wybor(`pokarmy.${i}.jak`, 'Porcja', [['g', 'W gramach'], ['krazek', 'Krążek'], ['kostka', 'Kostka prostokątna']])}${p.jak === 'kostka' ? pole(`pokarmy.${i}.dl`, 'Długość', 'cm') + pole(`pokarmy.${i}.szer`, 'Szerokość', 'cm') + pole(`pokarmy.${i}.h`, 'Grubość', 'cm') + pole(`pokarmy.${i}.szt`, 'Sztuk dziennie') : p.jak === 'krazek' ? pole(`pokarmy.${i}.d`, 'Średnica', 'cm') + pole(`pokarmy.${i}.h`, 'Grubość', 'cm') + pole(`pokarmy.${i}.szt`, 'Sztuk dziennie') : pole(`pokarmy.${i}.g`, 'Gramów dziennie')}<button class="maly" data-a="usun-el" data-l="pokarmy" data-i="${i}">Usuń</button></div>`).join('')}<button class="maly" data-a="dodaj-el" data-l="pokarmy">Dodaj pokarm</button><p id="karm-op"></p></fieldset>
   <fieldset><legend>Filtracja i napowietrzanie</legend>${(a.filtry || []).map((p, i) => `<div class="wiersz">${wybor(`filtry.${i}.typ`, 'Typ', [['kubelek', 'Kubełek'], ['sump', 'Sump'], ['wew', 'Wewnętrzny'], ['gabka', 'Gąbkowy'], ['kaskada', 'Kaskada']])}${tekst(`filtry.${i}.nazwa`, 'Model')}${pole(`filtry.${i}.media`, 'Wkłady', 'l')}${pole(`filtry.${i}.przeplyw`, 'Przepływ z pudełka', 'l/h')}${pole(`filtry.${i}.zmierzony`, 'Zmierzony', 'l/h')}<button class="maly" data-a="usun-el" data-l="filtry" data-i="${i}">Usuń</button></div>`).join('')}<button class="maly" data-a="dodaj-el" data-l="filtry">Dodaj filtr</button><div class="rzad" style="gap:4px 24px;margin:12px 0">${ptak('prefiltr', 'Prefiltr przed kubełkiem')}${ptak('napow', 'Kamień napowietrzający')}${ptak('uv', 'Lampa UV')}</div><div class="siatka">${pole('gabkaDni', 'Gąbka na wlocie co', 'dni')}${pole('prefDni', 'Prefiltr co', 'dni')}${pole('kubDni', 'Kubełek co', 'dni')}</div><p id="filtr-op"></p></fieldset>
@@ -129,7 +135,7 @@ function domBrak(w) {
   if (w.pusto) return '<h3>Zaznacz, co masz</h3><p>Wybierz z listy wodę i składniki, a sprawdzę, czy da się z nich zrobić wodę dla Twoich ryb.</p>';
   return `<h3>Jeszcze się nie da</h3>${w.zakupy.length ? `<p>${w.zakupy.length === 1 ? 'Brakuje jednej rzeczy' : 'Do tego, co masz, dokup'}:</p><ul class="lista">${w.zakupy.map(k => `<li><b>${ZAKUPY[k][0]}.</b> ${ZAKUPY[k][1]}</li>`).join('')}</ul><p>Możesz też kupić gotową sól mineralną do RO i wybrać ją w polu „Z czego”.</p>` : '<p>Tych celów nie osiągnę domowymi składnikami. Sprawdź niżej, czy cele GH, KH i przewodności do siebie pasują.</p>'}${w.uwagi.map(u => `<p>${esc(u)}</p>`).join('')}${w.bezTestu ? `<p>Twardość zmierzysz testem kropelkowym, na przykład ${linkP(Sponsorzy.P.testGHKH)}. Często podaje ją też lokalny wodociąg.</p>` : ''}`;
 }
-const STRUKT = /typ$|jak$|metoda|mineral$|profil|nazwa$|^zapasy/;
+const STRUKT = /^model$|^ksztalt$|typ$|jak$|metoda|mineral$|profil|nazwa$|^zapasy/;
 document.addEventListener('change', e => {
   const el = e.target, p = el.dataset.z;
   if (el.id === 'plik' || el.id === 'plik-start') return void wczytajKopie(el);
@@ -139,8 +145,14 @@ document.addEventListener('change', e => {
   if (!el.dataset.t && v === null && el.value.trim()) { info('Wpisz liczbę, na przykład 28,5.'); el.value = ''; }
   const kop = structuredClone(z()), cz = p.split('.'), ost = cz.pop(); let o = kop;
   for (const k of cz) o = o[k] ??= {};
-  o[ost] = v; const g = p.split('.')[0];
-  st.zb = st.zb.map(a => (a.id === st.id ? kop : a)); zapiszPola(st.id, { [g]: kop[g] });
+  o[ost] = v; const g = p.split('.')[0], zmiany = { [g]: kop[g] };
+  if (p === 'model') Object.assign(zmiany, zModelu(z(), v));
+  else if (['dl', 'szer', 'wys', 'ksztalt', 'poj'].includes(p)) { // ręczna zmiana: to już nie jest gotowy model
+    if (p !== 'poj' && S.jest(kop.poj) && (kop.model || (kop.ksztalt || 'prostokat') === 'prostokat')) zmiany.poj = null;
+    if (kop.model) { zmiany.model = ''; $('#z-model').value = ''; }
+    if (zmiany.poj === null && $('#z-poj')) $('#z-poj').value = '';
+  }
+  Object.assign(kop, zmiany); st.zb = st.zb.map(a => (a.id === st.id ? kop : a)); zapiszPola(st.id, zmiany);
   if (STRUKT.test(p)) { const id = el.id; formularze(); document.getElementById(id)?.focus(); }
   rysuj();
 });
@@ -173,7 +185,7 @@ $('#fpom').addEventListener('submit', async e => {
   if (w.ec && d.jec === 'ppm') w.ec = Math.round(w.ec / (z().miernik || 0.5));
   if (w.no3) w.no3 = Math.round(w.no3 * Number(d.jno3) * 10) / 10;
   const ub = liczba(d.ub), dni = liczba(d.ubd) || 1;
-  if (ub !== null) { w.parow = Math.round(((d.jub === 'cm' ? (ub * z().dl * z().szer) / 1000 : ub) / dni) * 100) / 100; w.oslona = st.edyt?.oslona || z().oslona; }
+  if (ub !== null) { w.parow = Math.round(((d.jub === 'cm' ? (ub * S.powierzchnia(z())) / 1000 : ub) / dni) * 100) / 100; w.oslona = st.edyt?.oslona || z().oslona; }
   if (d.uw.trim()) w.uw = d.uw.trim();
   if (!S.POLA.some(k => k in w) && !('parow' in w) && !w.uw) return info('Wpisz co najmniej jeden wynik.');
   if (st.edyt) w.id = st.edyt.id;
@@ -194,7 +206,7 @@ $('#fdlg').addEventListener('submit', async e => {
   e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
   if (dlgW.typ === 'nowe' || dlgW.typ === 'nazwa') {
     const nazwa = d.nazwa.trim(); if (!nazwa) { info('Wpisz nazwę akwarium.'); return $('#d-nazwa').focus(); }
-    $('#dlg').close(); return dlgW.typ === 'nowe' ? dodaj(nazwa) : zmienNazwe(nazwa);
+    $('#dlg').close(); return dlgW.typ === 'nowe' ? dodaj(nazwa, d.model) : zmienNazwe(nazwa);
   }
   const w = { aq: st.id, typ: dlgW.typ, t: d.t ? new Date(d.t).getTime() : Date.now() };
   if (w.typ === 'serwis') w.co = d.co; else { w.l = liczba(d.l); if (!w.l) { info('Wpisz liczbę litrów.'); return $('#d-l').focus(); } if (w.l > S.litry(z())) { info('To więcej niż cała woda w akwarium.'); return $('#d-l').focus(); } }
@@ -282,7 +294,7 @@ function rWoda() {
 }
 function rAkw() {
   const a = z(), k = S.karmienie(a), fi = S.filtracja(a), ob = S.obsada(a);
-  $('#netto-op').textContent = `${S.jest(a.netto) && a.netto > 0 ? 'Do obliczeń' : 'Przyjmuję'} ${f(S.litry(a), 0)} l netto z ${f(S.brutto(a), 0)} l brutto.${ob ? ` To ${f(ob, 0)} l na dyskowca.` : ''}`;
+  $('#netto-op').textContent = `${S.jest(a.netto) && a.netto > 0 ? 'Do obliczeń' : 'Przyjmuję'} ${f(S.litry(a), 0)} l netto z ${f(S.brutto(a), 0)} l brutto${a.model ? ' podanych przez producenta lub sprzedawcę' : (a.ksztalt || 'prostokat') !== 'prostokat' && !a.poj ? ' (szacunek z kształtu, sprawdź pojemność na etykiecie)' : ''}.${ob ? ` To ${f(ob, 0)} l na dyskowca.` : ''}`;
   $('#karm-op').textContent = `Razem ${f(k.g)} g dziennie, w tym ${f(k.b)} g białka. Teoretycznie daje to do ${f(k.no3)} mg/l NO₃ dziennie.`;
   $('#filtr-op').textContent = fi.przeplyw || fi.media ? `${fi.przeplyw ? `Obrót wody ${f(fi.obrot)} razy na godzinę${fi.zmierzony ? '' : ' (60% przepływu z pudełka)'}. ` : ''}${fi.media ? `Wkłady to ${f(fi.procent)}% wody.` : ''}` : 'Wpisz przepływ i litry wkładów, a policzę obrót wody.';
   const l = Sponsorzy.polecane(S, a, wp());

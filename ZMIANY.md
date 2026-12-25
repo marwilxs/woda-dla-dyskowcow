@@ -2,6 +2,11 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 2.1 (26 grudnia 2026)
+
+- lokalizacja i zapraszanie osób są na górze zakładki Akwarium, a nie pod całym formularzem
+- na ekranie Dziś widać lokalizację akwarium, kto ma dostęp i przycisk „Zaproś osobę”
+
 ## 2.0 (25 grudnia 2026)
 
 - wspólne akwaria: kilka osób, każda na swoim koncie, opiekuje się tym samym zbiornikiem

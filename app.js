@@ -16,7 +16,8 @@ const POZ = { alarm: 'Pilne', uwaga: 'Uwaga', info: 'Warto wiedzieć' };
 const st = { zb: [], wp: [], id: null, zrodlo: null, gotZ: false, gotW: false, edyt: null };
 let kolZ = null, kolW = null, tInfo;
 const pam = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
-const info = t => { const e = $('#info'); e.textContent = t; e.hidden = false; clearTimeout(tInfo); tInfo = setTimeout(() => (e.hidden = true), 3500); };
+const info = t => { const d = $('#dlg').open && $('#d-blad'); if (d) return void (d.textContent = t); const e = $('#info'); // komunikat pod otwartym oknem byłby zasłonięty
+  e.textContent = t; e.hidden = false; clearTimeout(tInfo); tInfo = setTimeout(() => (e.hidden = true), 3500); };
 const stan = t => ($('#stan').textContent = t);
 const z = () => st.zb.find(a => a.id === st.id);
 const wp = () => st.wp.filter(w => w.aq === st.id);
@@ -53,7 +54,7 @@ const NOWE = () => ({ nazwa: 'Moje akwarium', start: lokalna(Date.now()).slice(0
 // Okno z nazwą: przy zakładaniu akwarium i przy zmianie nazwy
 function oknoNazwy(nowe) {
   dlgW = { typ: nowe ? 'nowe' : 'nazwa' };
-  $('#fdlg').innerHTML = `<h2 id="dlg-t">${nowe ? 'Nowe akwarium' : 'Zmień nazwę'}</h2><label for="d-nazwa">Nazwa akwarium<input id="d-nazwa" name="nazwa" maxlength="60" placeholder="np. Salon 240 l" value="${nowe ? '' : esc(z().nazwa)}"></label><div class="rzad"><button class="g" value="ok">${nowe ? 'Dodaj' : 'Zapisz'}</button><button type="button" data-a="zamknij">Anuluj</button></div>`;
+  $('#fdlg').innerHTML = `<h2 id="dlg-t">${nowe ? 'Nowe akwarium' : 'Zmień nazwę'}</h2><label for="d-nazwa">Nazwa akwarium<input id="d-nazwa" name="nazwa" maxlength="60" placeholder="np. Salon 240 l" value="${nowe ? '' : esc(z().nazwa)}"></label><p id="d-blad" class="alarm" role="alert"></p><div class="rzad"><button class="g" value="ok">${nowe ? 'Dodaj' : 'Zapisz'}</button><button type="button" data-a="zamknij">Anuluj</button></div>`;
   $('#dlg').showModal(); $('#d-nazwa').select();
 }
 function zmienNazwe(nazwa) {
@@ -186,7 +187,7 @@ let dlgW = null;
 function okno(typ, w = {}) {
   dlgW = { typ, id: w.id }; const p = S.plan(z(), wp(), Date.now()), par = S.parowanie(z(), wp()).l;
   const T = { podmiana: 'Podmiana wody', dolewka: 'Dolewka', serwis: 'Czyszczenie' }[typ], n = v => esc(S.jest(v) ? String(v).replace('.', ',') : '');
-  $('#fdlg').innerHTML = `<h2 id="dlg-t">${T}</h2>${typ === 'serwis' ? `<label for="d-co">Co<select id="d-co" name="co">${Object.entries(SERWIS).map(([k, v]) => `<option value="${k}"${w.co === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>` : `<label for="d-l">Ile <small>l</small><input id="d-l" name="l" inputmode="decimal" value="${n(w.l ?? (typ === 'podmiana' ? p.l : Math.round(par * 10) / 10))}"></label>`}${typ === 'podmiana' ? `<label for="d-ec">Przewodność nowej wody <small>µS/cm, jeśli zmierzona</small><input id="d-ec" name="ecW" inputmode="decimal" value="${n(w.ecW)}"></label>` : ''}<label for="d-t">Kiedy <small>puste = teraz</small><input id="d-t" name="t" type="datetime-local" value="${w.t ? lokalna(w.t) : ''}"></label><label for="d-uw">Uwagi<input id="d-uw" name="uw" maxlength="300" value="${esc(w.uw)}"></label><div class="rzad"><button class="g" value="ok">Zapisz</button><button type="button" data-a="zamknij">Anuluj</button></div>`;
+  $('#fdlg').innerHTML = `<h2 id="dlg-t">${T}</h2>${typ === 'serwis' ? `<label for="d-co">Co<select id="d-co" name="co">${Object.entries(SERWIS).map(([k, v]) => `<option value="${k}"${w.co === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>` : `<label for="d-l">Ile <small>l</small><input id="d-l" name="l" inputmode="decimal" value="${n(w.l ?? (typ === 'podmiana' ? p.l : Math.round(par * 10) / 10))}"></label>`}${typ === 'podmiana' ? `<label for="d-po">Przewodność w akwarium po podmianie <small>µS/cm, jeśli zmierzona</small><input id="d-po" name="ec" inputmode="decimal" value="${n(w.ec)}"></label><label for="d-ec">Przewodność nowej wody przed wlaniem <small>µS/cm, jeśli zmierzona</small><input id="d-ec" name="ecW" inputmode="decimal" value="${n(w.ecW)}"></label>` : ''}<label for="d-t">Kiedy <small>puste = teraz</small><input id="d-t" name="t" type="datetime-local" value="${w.t ? lokalna(w.t) : ''}"></label><label for="d-uw">Uwagi<input id="d-uw" name="uw" maxlength="300" value="${esc(w.uw)}"></label><p id="d-blad" class="alarm" role="alert"></p><div class="rzad"><button class="g" value="ok">Zapisz</button><button type="button" data-a="zamknij">Anuluj</button></div>`;
   $('#dlg').showModal();
 }
 $('#fdlg').addEventListener('submit', async e => {
@@ -197,7 +198,12 @@ $('#fdlg').addEventListener('submit', async e => {
   }
   const w = { aq: st.id, typ: dlgW.typ, t: d.t ? new Date(d.t).getTime() : Date.now() };
   if (w.typ === 'serwis') w.co = d.co; else { w.l = liczba(d.l); if (!w.l) { info('Wpisz liczbę litrów.'); return $('#d-l').focus(); } if (w.l > S.litry(z())) { info('To więcej niż cała woda w akwarium.'); return $('#d-l').focus(); } }
-  if (d.ecW && liczba(d.ecW) !== null) w.ecW = liczba(d.ecW); if (d.uw.trim()) w.uw = d.uw.trim(); if (dlgW.id) w.id = dlgW.id;
+  for (const k of ['ec', 'ecW']) if (d[k] && liczba(d[k]) !== null) w[k] = liczba(d[k]);
+  if (w.typ === 'podmiana' && S.jest(w.ecW) && !S.jest(w.ec) && !dlgW.pytane) { // wynik z akwarium wpisany w pole nowej wody
+    const ec = S.ostatnie(wp().filter(q => q.id !== dlgW.id && q.t <= w.t)).ec?.v;
+    if (ec && w.ecW > 0.8 * ec) { dlgW.pytane = true; info('To wygląda na wynik z akwarium. Jeśli tak, wpisz go w polu „po podmianie”. Jeśli nie, zapisz jeszcze raz.'); return $('#d-po').focus(); }
+  }
+  if (d.uw.trim()) w.uw = d.uw.trim(); if (dlgW.id) w.id = dlgW.id;
   $('#dlg').close(); if (await zapiszWpis(w)) info('Zapisane.');
 });
 
@@ -244,7 +250,7 @@ function rDzis() {
   const a = z(), W = wp(), t = Date.now(), p = S.plan(a, W, t), pr = S.przepis(a, p.l), c = S.cele(a), par = S.parowanie(a, W), h = S.harmonogram(a, W, t), o = S.ostatnie(W), os = S.ostrzezenia(a, W, t), kar = S.karmienie(a), fi = S.filtracja(a), doj = S.dojrzalosc(W);
   const r = roznica(p.termin), kiedyT = r <= 0 ? 'Dziś' : r === 1 ? 'Jutro' : `Za ${r} dni`, coIle = co(p.n);
   const dol = W.filter(w => w.typ === 'dolewka').sort((x, y) => y.t - x.t)[0], dolDni = dol ? Math.max(0, Math.round((t - dol.t) / D)) : 1, dolL = Math.min(par.l * (dol ? dolDni : 1), p.V * 0.05);
-  $('#gora').innerHTML = `<div><div><h1>${kiedyT} podmień ${p.l} l wody</h1><ul class="fakty"><li><b>${f(p.x * 100, 0)}%</b>wody netto</li><li><b>${coIle}</b>${p.zrodlo === 'pomiary' ? 'według Twoich testów' : p.uciety ? 'na razie, ostrożnie' : 'wartość startowa'}</li>${p.po.ec !== null && Math.abs(p.po.ec - p.EC) > 5 ? `<li><b>${f(p.EC, 0)} → ${f(p.po.ec, 0)}</b>µS/cm po podmianie</li>` : ''}</ul><p>${pr.brak ? `Żeby podać przepis na wodę, potrzebuję: ${pr.brak}. <a href="#woda" style="color:#fff">Uzupełnij</a>` : `${skladnikiTxt(pr)}. Podgrzej do temperatury akwarium${o.temp ? `, ${f(o.temp.v)}°C` : ''}.`}</p>${p.powod ? `<p>${esc(p.powod)}</p>` : ''}<div class="rzad" style="margin-top:20px"><button class="g" data-a="dlg" data-typ="podmiana">Zapisz podmianę</button><button data-a="dlg" data-typ="dolewka">${dolL >= 0.5 ? `Dolej ${f(dolL)} l RO` : 'Zapisz dolewkę'}</button></div></div>${rysunek(a, p)}</div>`;
+  $('#gora').innerHTML = `<div><div><h1>${kiedyT} podmień ${p.l} l wody</h1><ul class="fakty"><li><b>${f(p.x * 100, 0)}%</b>wody netto</li><li><b>${coIle}</b>${p.zrodlo === 'pomiary' ? 'według Twoich testów' : p.uciety ? 'na razie, ostrożnie' : 'wartość startowa'}</li>${p.po.ec !== null && Math.abs(p.po.ec - p.EC) > 5 ? `<li><b>${f(p.EC, 0)} → ${f(p.po.ec, 0)}</b>µS/cm teraz i po następnej podmianie</li>` : ''}</ul><p>${pr.brak ? `Żeby podać przepis na wodę, potrzebuję: ${pr.brak}. <a href="#woda" style="color:#fff">Uzupełnij</a>` : `${skladnikiTxt(pr)}. Podgrzej do temperatury akwarium${o.temp ? `, ${f(o.temp.v)}°C` : ''}.`}</p>${p.powod ? `<p>${esc(p.powod)}</p>` : ''}<div class="rzad" style="margin-top:20px"><button class="g" data-a="dlg" data-typ="podmiana">Zapisz podmianę</button><button data-a="dlg" data-typ="dolewka">${dolL >= 0.5 ? `Dolej ${f(dolL)} l RO` : 'Zapisz dolewkę'}</button></div></div>${rysunek(a, p)}</div>`;
   const serw = [['gabka', 'gabkaDni'], a.prefiltr && ['prefiltr', 'prefDni'], (a.filtry || []).some(q => q.typ === 'kubelek') && ['kubelek', 'kubDni']].filter(Boolean).map(([k, d]) => { const ost = W.filter(w => w.typ === 'serwis' && w.co === k).sort((x, y) => y.t - x.t)[0]; const baza = ost?.t ?? (k === 'kubelek' && a.start ? new Date(a.start + 'T12:00').getTime() : null); return a[d] ? `<div><dt>${SERWIS[k]}, co ${f(a[d], 0)} dni</dt><dd class="${baza && baza + a[d] * D < t ? 'uwaga' : ''}">${baza ? kiedy(baza + a[d] * D) : 'zapisz pierwsze'}</dd></div>` : ''; }).join('');
   const pora = h.lista.filter(x => x.pora), zwy = a.zwyklaL > 0 && a.zwyklaDni > 0 ? { x: Math.min(1, a.zwyklaL / p.V), n: a.zwyklaDni } : null;
   const mkh = p.g ?? p.gKarm;
@@ -262,7 +268,7 @@ function rPomiary() {
   const kt = ['no3', 'ec', 'ph', 'nh4', 'no2', 'kh', 'temp', 'gh'].filter(k => W.some(w => S.jest(w[k])));
   $('#male').innerHTML = kt.map(k => `<div><h3>${NAZWY[k][0]} <small class="maly2">${NAZWY[k][1]}</small></h3><svg class="wykres" id="w-${k}" role="img" aria-label="${NAZWY[k][0]} w czasie"></svg></div>`).join('') || '<p>Po pierwszym pomiarze zobaczysz tu wykresy z zaznaczonym zakresem docelowym.</p>';
   for (const k of kt) wykres($('#w-' + k), { serie: [{ p: W.filter(w => S.jest(w[k])).map(w => [w.t, w[k]]).reverse(), k: 'var(--ok)', kropki: 1 }], pasmo: { ec: p.ec, ph: p.ph, kh: p.kh, gh: p.gh, temp: p.temp }[k], linia: k === 'no3' ? [S.cele(a).no3, 'limit'] : null, osX: t => new Date(t).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' }), m: NAZWY[k][2] });
-  const opis = w => (w.typ === 'pomiar' ? S.POLA.filter(k => S.jest(w[k])).map(k => `${NAZWY[k][0]} ${f(w[k], NAZWY[k][2])}`).concat(S.jest(w.parow) ? `parowanie ${f(w.parow)} l dziennie` : []).join(' · ') : w.typ === 'serwis' ? `Czyszczenie: ${SERWIS[w.co] || ''}` : `${w.typ === 'podmiana' ? 'Podmiana' : 'Dolewka'} ${f(w.l)} l${w.ecW != null ? `, woda ${f(w.ecW, 0)} µS/cm` : ''}`);
+  const opis = w => (w.typ === 'pomiar' ? S.POLA.filter(k => S.jest(w[k])).map(k => `${NAZWY[k][0]} ${f(w[k], NAZWY[k][2])}`).concat(S.jest(w.parow) ? `parowanie ${f(w.parow)} l dziennie` : []).join(' · ') : w.typ === 'serwis' ? `Czyszczenie: ${SERWIS[w.co] || ''}` : `${w.typ === 'podmiana' ? 'Podmiana' : 'Dolewka'} ${f(w.l)} l${w.ecW != null ? `, nowa woda ${f(w.ecW, 0)} µS/cm` : ''}${S.jest(w.ec) ? `, w akwarium po niej ${f(w.ec, 0)} µS/cm` : ''}`);
   $('#hist').innerHTML = W.slice(0, 200).map(w => `<li><span class="maly2">${esc(dataKr(w.t))}</span><span>${esc(opis(w))}${w.uw ? ` <span class="maly2">${esc(w.uw)}</span>` : ''}</span><span class="rzad" style="gap:6px;flex-wrap:nowrap"><button class="maly" data-a="edytuj" data-id="${esc(w.id)}">Popraw</button><button class="maly" data-a="usun" data-id="${esc(w.id)}">Usuń</button></span></li>`).join('') || '<li>Dziennik jest pusty.</li>';
 }
 function rPrzepis() {

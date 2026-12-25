@@ -2,6 +2,12 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 1.1.1 (25 grudnia 2026)
+
+- przy zapisie podmiany są dwa osobne pola: przewodność w akwarium po podmianie i przewodność nowej wody
+- wynik po podmianie od razu staje się aktualną przewodnością w planie, na wykresie i w ostrzeżeniach
+- podpowiedź, gdy wynik z akwarium trafi w pole nowej wody
+
 ## 1.1 (25 grudnia 2026)
 
 - „To, co mam w domu”: zaznaczasz składniki, a aplikacja mówi, czy da się z nich zrobić wodę, ile dolać kranówki albo co dokupić

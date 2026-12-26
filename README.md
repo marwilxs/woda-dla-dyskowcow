@@ -1,5 +1,7 @@
 # Woda dla dyskowców
 
+Adres: https://discuswater.pkmd.pl (GitHub Pages z gałęzi `main`, rekord `discuswater CNAME marwilxs.github.io` w DNS pkmd.pl)
+
 Aplikacja w przeglądarce dla akwariów z dyskowcami: kalkulator podmian wody, dziennik pomiarów i baza wiedzy ze źródłami.
 
 - plan podmian z testów NO₃, a przed testami z wartości startowych
@@ -24,7 +26,7 @@ Bez logowania dane zapisują się tylko w danej przeglądarce. Po zalogowaniu ko
 1. W [konsoli Firebase](https://console.firebase.google.com) załóż projekt, włącz logowanie Google oraz Email/Password i utwórz bazę Firestore.
 2. Wklej zawartość `firestore.rules` w zakładce Rules i opublikuj. Powtórz to po każdej zmianie tego pliku.
 3. Dodaj aplikację webową i wpisz jej konfigurację do `config.js`. Te wartości są publiczne, danych pilnują reguły.
-4. Dodaj adres strony do dozwolonych domen logowania.
+4. Dodaj adres strony do dozwolonych domen logowania w Firebase oraz do „Authorized redirect URIs” klienta w Google Cloud.
 
 | Ścieżka | Co zawiera |
 | --- | --- |

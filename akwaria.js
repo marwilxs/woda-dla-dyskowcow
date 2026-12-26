@@ -1,5 +1,6 @@
 // Gotowe zbiorniki do wyboru. Wymiary i litry ze stron diversa.com.pl i aquael.pl, sprawdzone 25.12.2026.
 // Pozycja: [seria, długość, szerokość, wysokość, litry podane przez producenta, kształt]; ten sam wymiar w kilku kolorach lub zestawach jest raz.
+if (typeof Jezyk === 'undefined') Object.assign(globalThis, { Jezyk: require('./jezyk.js') }, { tl: require('./jezyk.js').tl }); // testy w Node
 const Akwaria = (() => {
   const GRUPY = {
     Diversa: [
@@ -23,8 +24,8 @@ const Akwaria = (() => {
       ['Delta', 57, 57, 40, 80, 'narozne'], ['Delta', 72, 72, 50, 170, 'narozne'], ['Delta', 85, 85, 50, 210, 'narozne'], ['Diversa Trio', 57, 57, 40, 70, 'narozne'],
     ],
   };
-  const f = v => String(v).replace('.', ',');
-  const LISTA = Object.entries(GRUPY).flatMap(([grupa, l]) => l.map(([seria, dl, szer, wys, poj, ksztalt = 'prostokat']) => ({ id: `${grupa === 'Narożne, starsze modele' ? 'n' : grupa}-${seria.split(',')[0]}-${dl}x${szer}x${wys}`.toLowerCase().replace(/ /g, '-'), grupa, nazwa: `${seria}, ${f(poj)} l, ${f(dl)} × ${f(szer)} × ${f(wys)} cm`, dl, szer, wys, poj, ksztalt })))
+  const f = Jezyk.pole;
+  const LISTA = Object.entries(GRUPY).flatMap(([grupa, l]) => l.map(([seria, dl, szer, wys, poj, ksztalt = 'prostokat']) => ({ id: `${grupa === 'Narożne, starsze modele' ? 'n' : grupa}-${seria.split(',')[0]}-${dl}x${szer}x${wys}`.toLowerCase().replace(/ /g, '-'), grupa, nazwa: `${tl(seria)}, ${f(poj)} l, ${f(dl)} × ${f(szer)} × ${f(wys)} cm`, dl, szer, wys, poj, ksztalt })))
     .sort((a, b) => a.poj - b.poj);
   return { GRUPY: Object.keys(GRUPY), LISTA, znajdz: id => LISTA.find(x => x.id === id) };
 })();

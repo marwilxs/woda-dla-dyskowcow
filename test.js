@@ -69,3 +69,15 @@ console.log(n,'sprawdzeń OK');
   if (!pliki.length || pliki.some(p => !p.endsWith('.js?v=' + stopka))) { console.error('Skrypty w index.html muszą mieć ?v=' + stopka, pliki); process.exit(1); }
   console.log('wersja ' + stopka);
 }
+
+// Każdy tekst ma tłumaczenie w każdym języku, z tymi samymi miejscami na wartości i znacznikami
+{
+  const J = require('./jezyk.js'), klucze = require('./klucze.js'), znaczniki = s => (s.match(/\{\d+\}|<\/?\w+>/g) || []).sort().join();
+  for (const kod of Object.keys(J.LISTA).filter(k => k !== 'pl')) {
+    for (const k of Object.keys(J.slownik)) delete J.slownik[k];
+    require(`./jezyk-${kod}.js`);
+    const zle = klucze.filter(k => !J.slownik[k] || znaczniki(k) !== znaczniki(J.slownik[k]));
+    if (zle.length) { console.error(`Język ${kod}, brak albo zły zapis:\n` + zle.join('\n')); process.exit(1); }
+    console.log(`język ${kod}: ${klucze.length} tekstów`);
+  }
+}

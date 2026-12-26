@@ -7,7 +7,7 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
 
 // Własna nazwa aplikacji oddziela logowanie od innych aplikacji pod tym samym adresem github.io.
 const app = initializeApp(firebaseConfig, 'woda');
-const auth = getAuth(app); auth.languageCode = 'pl';
+const auth = getAuth(app); auth.languageCode = Jezyk.kod;
 const fs = initializeFirestore(app, { ignoreUndefinedProperties: true, localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 const poczekaj = ms => new Promise(ok => setTimeout(() => ok('czeka'), ms));
 

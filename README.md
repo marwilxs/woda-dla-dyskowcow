@@ -9,6 +9,7 @@ Aplikacja w przeglądarce dla akwariów z dyskowcami: kalkulator podmian wody, d
 - lista pomiarów do zrobienia i ostrzeżenia
 - lokalizacje i wspólne akwaria: zaproszenia kodem, edycja albo podgląd raportu
 - przełącznik „Ogranicz glony”: światło, fosforany, niższy cel azotanów i dziennik glonów
+- trzy języki: polski, angielski i turecki
 
 Uwagi i dyskusja: [forum.pkmd.pl](https://forum.pkmd.pl/). Logo PKMD należy do [Polskiego Klubu Miłośników Dyskowców](https://pkmd.pl/).
 
@@ -35,11 +36,18 @@ Bez logowania dane zapisują się tylko w danej przeglądarce. Po zalogowaniu ko
 
 Wspólne akwaria nie są kopiowane, zawsze leżą u właściciela.
 
+## Języki
+
+Teksty w kodzie są po polsku i przechodzą przez ``tl`...` ``. Po dodaniu lub zmianie tekstu dopisz go w `jezyk-en.js` i `jezyk-tr.js`; komplet sprawdza `node test.js`. Nowy język: dopisz go w `LISTA` w `jezyk.js`, dodaj `jezyk-<kod>.js` i obrazy `obraz-*-<kod>.webp`.
+
 ## Pliki
 
 | Plik | Co zawiera |
 | --- | --- |
 | `silnik.js` | wzory, profile i progi, bez dostępu do strony |
+| `jezyk.js` | wybór języka i tłumaczenie; źródłem jest polski tekst w kodzie |
+| `jezyk-en.js`, `jezyk-tr.js` | słowniki |
+| `klucze.js` | `node klucze.js en` wypisuje teksty bez tłumaczenia |
 | `baza.js` | baza wiedzy ze źródłami |
 | `akwaria.js` | gotowe zbiorniki Diversa i Aquael |
 | `sponsorzy.js` | sponsorzy i partnerzy PKMD, dobór ich produktów |

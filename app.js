@@ -64,24 +64,87 @@ const zModelu = (a, id) => { // wpisana woda netto zostaje, jeśli zbiornik ma t
   const m = Akwaria.znajdz(id); if (!m) return { model: '', ...((a.ksztalt || 'prostokat') === 'prostokat' ? { poj: null } : {}) };
   return { model: id, dl: m.dl, szer: m.szer, wys: m.wys, poj: m.poj, ksztalt: m.ksztalt, netto: Math.abs(S.brutto(a) / m.poj - 1) < 0.01 ? a.netto ?? null : null };
 };
-// Okno z nazwą: przy zakładaniu akwarium i przy zmianie nazwy
-function oknoNazwy(nowe) {
-  dlgW = { typ: nowe ? 'nowe' : 'nazwa' };
-  $('#fdlg').innerHTML = tl`<h2 id="dlg-t">${nowe ? tl('Nowe akwarium') : tl('Zmień nazwę')}</h2><label for="d-nazwa">Nazwa akwarium<input id="d-nazwa" name="nazwa" maxlength="60" placeholder="np. Salon 240 l" value="${nowe ? '' : esc(z().nazwa)}"></label>${nowe && lokalizacje().length > 1 ? tl`<label for="d-lok">Lokalizacja<select id="d-lok" name="lok">${opcjeLok(z() && !z()._wl ? lokId(z()) : 'dom')}</select></label>` : ''}${nowe ? tl`<label for="d-model">Jaki to zbiornik<select id="d-model" name="model">${opcjeAkw('')}</select></label>` : ''}<p id="d-blad" class="alarm" role="alert"></p><div class="rzad"><button class="g" value="ok">${nowe ? tl('Dodaj') : tl('Zapisz')}</button><button type="button" data-a="zamknij">Anuluj</button></div>`;
+function oknoNazwy() {
+  dlgW = { typ: 'nazwa' };
+  $('#fdlg').innerHTML = tl`<h2 id="dlg-t">Zmień nazwę</h2><label for="d-nazwa">Nazwa akwarium<input id="d-nazwa" name="nazwa" maxlength="60" placeholder="np. Salon 240 l" value="${esc(z().nazwa)}"></label><p id="d-blad" class="alarm" role="alert"></p><div class="rzad"><button class="g" value="ok">Zapisz</button><button type="button" data-a="zamknij">Anuluj</button></div>`;
   $('#dlg').showModal(); $('#d-nazwa').select();
 }
 function zmienNazwe(nazwa) {
   if (z()._wl) return info(tl('Nazwę zmienia tylko właściciel akwarium.'));
   st.zb = st.zb.map(a => (a.id === st.id ? { ...a, nazwa } : a)); zapiszPola(st.id, { nazwa }); formularze(); rysuj();
 }
-async function dodaj(nazwa, model, lok) {
+async function dodaj(pola, lok) {
   const l = lokalizacje().find(q => q.id === (lok || (lokalizacje().length === 1 ? lokalizacje()[0].id : 'dom'))), zap = l?.akw.find(a => a.zapasy)?.zapasy;
-  const id = nowyId(), n = { ...NOWE(), nazwa, ...(model ? zModelu(NOWE(), model) : {}), ...(l && (l.id !== 'dom' || l.nazwa !== tl('Dom')) ? { lok: l.id, lokN: l.nazwa } : {}), ...(zap ? { zapasy: structuredClone(zap) } : {}) };
-  st.zb = [...st.zb, { ...n, id }]; wybierz(id); location.hash = 'akwarium';
+  const id = nowyId(), n = { ...NOWE(), ...pola, ...(l && (l.id !== 'dom' || l.nazwa !== tl('Dom')) ? { lok: l.id, lokN: l.nazwa } : {}), ...(zap ? { zapasy: structuredClone(zap) } : {}) };
+  st.zb = [...st.zb, { ...n, id }]; wybierz(id);
   if (st.zrodlo !== 'db') return void lokalnie();
   try { await kolZ.doc(id).set(n); } catch (e) { st.zb = st.zb.filter(a => a.id !== id); wybierz(st.zb[0]?.id ?? null); blad(e); }
 }
 const wybierz = id => { st.id = id; st.sam = false; st.edyt = null; pam.set('dyskowce-wybor', id); formularze(); rysuj(); };
+
+// ── Nowe akwarium w trzech krokach ──────────────────────────
+// Szkic żyje w przeglądarce, a akwarium powstaje dopiero po ostatnim kroku. Pola zaczynają puste, żeby nikt nie wziął przykładu za swoje dane.
+const SKAD = { samkran: [tl('Z kranu'), tl('sama kranówka')], kran: [tl('Z kranu i z filtra RO'), tl('mieszam obie')], sol: [tl('Z filtra RO i gotowego minerału'), tl('na przykład GH+ w proszku')], dom: [tl('Z filtra RO i składników z domu'), tl('soda, sól gorzka, chlorek wapnia')], '': [tl('Jeszcze nie wiem'), tl('ustalisz to później')] };
+const TESTY = [['nh4', tl('NH₄ (amon)'), 'mg/l'], ['no2', tl('NO₂ (azotyny)'), 'mg/l'], ['no3', tl('NO₃ (azotany)'), 'mg/l'], ['ph', 'pH', '']];
+let nowe = null; // { nr: krok 1–3, d: wpisane wartości }
+const pamNowe = () => pam.set('dyskowce-nowe', nowe);
+function rNowe() {
+  nowe ||= pam.get('dyskowce-nowe') || { nr: 1, d: {} };
+  const { nr, d } = nowe, inp = (k, l, dop = '', pod = '') => `<label for="n-${k}">${l}${dop ? ` <small>${dop}</small>` : ''}<input id="n-${k}" name="${k}" inputmode="decimal" placeholder="${esc(pod)}" value="${esc(d[k])}"></label>`;
+  const lista = (k, l, op) => `<label for="n-${k}">${l}<select id="n-${k}" name="${k}">${op.map(([v, n]) => `<option value="${v}"${d[k] === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
+  const tresc = {
+    1: () => tl`<h1>Zbiornik i ryby</h1><p>Wystarczą podstawy. Resztę dopiszesz, kiedy zechcesz.</p><div class="siatka"><label for="n-nazwa">Nazwa akwarium<input id="n-nazwa" name="nazwa" maxlength="60" placeholder="np. Salon 240 l" value="${esc(d.nazwa)}"></label>${lokalizacje().length > 1 ? tl`<label for="n-lok">Lokalizacja<select id="n-lok" name="lok">${opcjeLok(d.lok || (z() && !z()._wl ? lokId(z()) : 'dom'))}</select></label>` : ''}<label for="n-model">Jaki to zbiornik<select id="n-model" name="model">${opcjeAkw(d.model)}</select></label></div>
+      ${d.model ? '' : `<div class="siatka trzy">${inp('dl', tl('Długość'), 'cm')}${inp('szer', tl('Szerokość'), 'cm')}${inp('wys', tl('Wysokość'), 'cm')}</div>`}
+      <div class="siatka">${lista('profil', tl('Jakie dyskowce'), [['dorosle', S.PROFILE.dorosle.nazwa], ...pary(S.PROFILE).filter(([k]) => k !== 'dorosle')])}${lista('wystroj', tl('Rodzaj akwarium'), pary(S.WYSTROJE, x => x[0]).reverse())}</div><div class="siatka trzy">${inp('ile', tl('Ile ich jest'))}${inp('dlRyb', tl('Średnica ryb'), 'cm')}</div><div class="siatka"><label for="n-start">Od kiedy działa akwarium <small>może być w przybliżeniu</small><input id="n-start" name="start" type="date" max="${lokalna(Date.now()).slice(0, 10)}" value="${esc(d.start)}"></label></div>`,
+    2: () => tl`<h1>Skąd bierzesz wodę?</h1><p>Chodzi o wodę, którą wlewasz przy podmianie. Z tego ułożę przepis.</p><div class="skad" role="radiogroup" aria-label="Skąd bierzesz wodę?">${Object.entries(SKAD).map(([k, [n, o]]) => `<label class="ptak"><input type="radio" name="metoda" value="${k}"${d.metoda === k ? ' checked' : ''}><span>${n} <small>${o}</small></span></label>`).join('')}</div>
+      ${['samkran', 'kran'].includes(d.metoda) ? tl`<h2>Twoja kranówka</h2><p>Wpisz, jeśli znasz. Dane często podaje wodociąg na swojej stronie.</p><div class="siatka trzy">${inp('kranEC', tl('Przewodność'), 'µS/cm')}${inp('kranGH', 'GH', '°dGH')}${inp('kranKH', 'KH', '°dKH')}</div>` : d.metoda === 'sol' ? `<div class="siatka">${lista('mineral', tl('Sól mineralna'), [['', tl('Wybierz produkt')], ...pary(S.MINERALY)])}</div>` : d.metoda === 'dom' ? tl('<p>Po ostatnim kroku zaznaczysz w zakładce Woda, co masz, a ja sprawdzę, czy to wystarczy.</p>') : ''}
+      <h2>Jak jest teraz</h2><div class="siatka trzy">${inp('zwyklaL', tl('Podmieniam'), 'l')}${inp('zwyklaDni', tl('Co ile'), tl('dni'))}</div><div class="siatka">${lista('oslona', tl('Pokrywa'), pary(S.OSLONY, x => x[0]))}</div>`,
+    3: () => tl`<h1>Pierwszy test wody</h1><p>Wpisz wyniki, które masz. Jeśli nie masz testów, pomiń ten krok, a plan i tak zobaczysz.</p><div class="siatka trzy">${TESTY.map(([k, l, j]) => inp(k, l, j)).join('')}</div><h2>Jeśli masz miernik</h2><div class="siatka trzy">${inp('ec', tl('Przewodność'), 'µS/cm')}${inp('temp', tl('Temperatura'), '°C')}</div>`,
+  }[nr]();
+  $('#fnowe').innerHTML = tl`<p class="postep"><b>Krok ${nr} z 3</b><span>${[1, 2, 3].map(i => `<i${i <= nr ? ' class="ma"' : ''}></i>`).join('')}</span></p>${tresc}<p id="n-blad" class="alarm" role="alert"></p><div class="rzad dol"><button class="g">${nr < 3 ? tl('Dalej') : tl('Zapisz i pokaż plan')}</button>${nr === 3 ? tl('<button type="button" data-a="nowe-pomin">Nie mam testów</button>') : ''}<button type="button" data-a="nowe-wstecz">${nr > 1 ? tl('Wstecz') : tl('Anuluj')}</button></div>`;
+}
+const otworzNowe = () => { location.hash = 'nowe'; };
+const przejdz = nr => { nowe.nr = nr; pamNowe(); rNowe(); scrollTo(0, 0); };
+$('#fnowe').addEventListener('input', e => {
+  if (!e.target.name) return; nowe.d[e.target.name] = e.target.value; pamNowe();
+  if (['model', 'metoda'].includes(e.target.name)) { rNowe(); (e.target.name === 'model' ? $('#n-model') : $('#fnowe input[name=metoda]:checked')).focus(); }
+});
+$('#fnowe').addEventListener('submit', e => {
+  e.preventDefault(); Object.assign(nowe.d, Object.fromEntries(new FormData(e.target))); // także listy, których nikt nie ruszył
+  const { nr, d } = nowe, zle = (k, t) => { $('#n-blad').textContent = t; $('#n-' + k)?.focus(); return false; };
+  const liczby = { 1: ['dl', 'szer', 'wys', 'ile', 'dlRyb'], 2: ['kranEC', 'kranGH', 'kranKH', 'zwyklaL', 'zwyklaDni'], 3: [...TESTY.map(t => t[0]), 'ec', 'temp'] }[nr].filter(k => $('#n-' + k));
+  for (const k of liczby) if (d[k]?.trim() && liczba(d[k]) === null) return zle(k, tl('Wpisz liczbę, na przykład 28,5.'));
+  if (nr === 1) {
+    if (!d.model) for (const k of ['dl', 'szer', 'wys']) if (!liczba(d[k])) return zle(k, tl('Podaj wymiary albo wybierz zbiornik z listy.'));
+    if (liczba(d.ile) === null) return zle('ile', tl('Wpisz, ile masz dyskowców. Jeśli jeszcze ich nie ma, wpisz 0.'));
+    if (liczba(d.ile) > 0 && !liczba(d.dlRyb)) return zle('dlRyb', tl('Wpisz średnicę ryb, wystarczy w przybliżeniu.'));
+  }
+  if (nr === 2 && d.metoda === undefined) { zle('', tl('Wybierz, skąd masz wodę. Możesz zaznaczyć „Jeszcze nie wiem”.')); return $('#fnowe input[name=metoda]').focus(); }
+  if (nr === 3 && liczba(d.ph) > 14) return zle('ph', tl('pH musi być między 0 a 14.'));
+  if (nr === 3 && liczba(d.temp) > 45) return zle('temp', tl('Sprawdź temperaturę.'));
+  nr < 3 ? przejdz(nr + 1) : zakoncz(true);
+});
+function zakoncz(zTestem) {
+  const { d } = nowe, n = k => liczba(d[k]), model = d.model ? zModelu(NOWE(), d.model) : { dl: n('dl'), szer: n('szer'), wys: n('wys') };
+  dodaj({ nazwa: d.nazwa?.trim() || tl('Moje akwarium'), start: d.start || '', ...model, profil: d.profil || 'dorosle', ile: n('ile'), dlRyb: n('dlRyb') || null, oslona: d.oslona || 'otwarte', wystroj: d.wystroj || 'ozdobne', rosliny: false, pokarmy: [{ ...NOWE().pokarmy[0], g: null }], filtry: [], metoda: d.metoda || 'sol', mineral: d.metoda === 'sol' ? d.mineral || '' : '', ...(d.metoda === 'dom' ? { zapasy: { ro: true } } : {}),
+    ...Object.fromEntries((['samkran', 'kran'].includes(d.metoda) ? ['kranEC', 'kranGH', 'kranKH', 'zwyklaL', 'zwyklaDni'] : ['zwyklaL', 'zwyklaDni']).filter(k => n(k) !== null).map(k => [k, n(k)])), kroki: true }, d.lok);
+  const wyn = Object.fromEntries([...TESTY.map(t => t[0]), 'ec', 'temp'].filter(k => zTestem && n(k) !== null).map(k => [k, n(k)]));
+  if (Object.keys(wyn).length) zapiszWpis({ aq: st.id, typ: 'pomiar', t: Date.now(), ...wyn });
+  nowe = null; pam.set('dyskowce-nowe', null); location.hash = 'dzis'; info(tl('Zapisane.'));
+}
+// Karta „Co dalej”: tylko w akwariach założonych krokami, znika sama po ostatnim zadaniu
+function rDalej(a, W, p, pr, kar, o) {
+  const brakT = ['nh4', 'no2', 'no3', 'ph'].filter(k => !o[k]);
+  const kroki = !a.kroki || a._wl ? [] : [
+    [!brakT.length, tl`Zmierz ${(brakT.length ? brakT : ['nh4', 'no2', 'no3', 'ph']).map(k => NAZWY[k][0]).join(', ')}`, tl('Te testy mówią, czy woda jest bezpieczna dla ryb.'), `<button class="g" data-a="mierz" data-k="${brakT[0]}">${tl('Wpisz wyniki')}</button>`],
+    [!pr.brak, tl('Ustal, z czego robisz wodę'), tl`Do przepisu brakuje: ${pr.brak}.`, `<a class="guz" href="#woda">${tl('Uzupełnij')}</a>`],
+    [W.some(w => w.typ === 'podmiana'), tl('Podmień wodę i zapisz to'), tl`Na start ${p.l} l. Od zapisu policzę termin następnej podmiany.`, `<button class="g" data-a="dlg" data-typ="podmiana">${tl('Zapisz podmianę')}</button>`],
+    [kar.g > 0, tl('Wpisz, czym karmisz'), tl('Z pokarmu powstają azotany, więc policzę, ile ich przybywa.'), `<button class="g" data-a="pokarm">${tl('Wpisz pokarm')}</button>`],
+    [W.filter(w => S.jest(w.no3)).length > 1, tl('Zrób drugi test NO₃'), tl('Najlepiej 2–4 dni po pierwszym. Wtedy plan policzę z Twoich wyników, a nie z wartości startowych.'), `<button class="g" data-a="mierz" data-k="no3">${tl('Wpisz wynik')}</button>`],
+  ], teraz = kroki.findIndex(k => !k[0]);
+  $('#dalej').hidden = teraz < 0; if (teraz < 0) return;
+  $('#dalej').innerHTML = tl`<div><div class="rzad" style="justify-content:space-between"><h2>Co dalej</h2><span class="maly2">Zrobione ${kroki.filter(k => k[0]).length} z ${kroki.length}</span></div>${p.zrodlo === 'start' ? `<p class="wniosek">${tl`Plan na start: ${p.l} l ${co(p.n)}`}</p>` : ''}<ol class="dalej">${kroki.map(([ok, t, opis, b], i) => `<li class="${ok ? 'ma' : i === teraz ? 'teraz' : ''}"><i aria-hidden="true">${ok ? '✓' : i + 1}</i><div><b>${t}</b>${ok ? `<span class="ukryte">${tl('zrobione')}</span>` : ''}${i === teraz ? `<p>${opis}</p>${b}` : ''}</div></li>`).join('')}</ol><button class="cichy" data-a="ukryj-dalej">Nie pokazuj tej listy</button></div>`;
+}
 
 // ── Formularze akwarium i wody (data-z = ścieżka pola) ─────
 const wez = (o, p) => p.split('.').reduce((a, k) => a?.[k], o);
@@ -104,7 +167,7 @@ function formularze() {
   $('#fzb').innerHTML = tl`
   <fieldset><legend>Zbiornik</legend><label for="z-model" style="max-width:560px;margin-bottom:14px">Model akwarium<select id="z-model" data-z="model" data-t="t">${opcjeAkw(a.model)}</select></label><div class="siatka">${tekst('nazwa', tl('Nazwa'))}${tekst('start', tl('Data założenia'), 'date')}${pole('dl', tl('Długość'), 'cm')}${pole('szer', tl('Szerokość'), 'cm')}${pole('wys', tl('Wysokość'), 'cm')}${wybor('ksztalt', tl('Kształt'), pary(S.KSZTALTY, x => x[0]))}${(a.ksztalt || 'prostokat') !== 'prostokat' ? pole('poj', tl('Pojemność brutto'), 'l', tl('oszacuję')) : ''}${pole('netto', tl('Woda netto'), 'l', tl('policzę sam'))}${wybor('wystroj', tl('Rodzaj'), pary(S.WYSTROJE, x => x[0]))}${tekst('podloze', tl('Podłoże (nazwa, grubość)'))}</div><div class="rzad" style="gap:4px 24px;margin-top:10px">${ptak('rosliny', tl('Rośliny'))}${ptak('drewno', tl('Korzenie lub drewno'))}${ptak('skaly', tl('Skały'))}</div><p class="maly2" id="netto-op"></p></fieldset>
   <fieldset><legend>Ryby</legend><div class="siatka">${wybor('profil', tl('Jakie dyskowce'), pary(S.PROFILE))}${pole('ile', tl('Liczba dyskowców'))}${pole('dlRyb', tl('Średnica ryb'), 'cm')}</div><div style="margin-top:14px">${tekst('inne', tl('Pozostałe ryby'))}</div></fieldset>
-  <fieldset><legend>Pokarm na jeden dzień</legend><p>Białko i azot policzę z rodzaju pokarmu.</p>${(a.pokarmy || []).map((p, i) => tl`<div class="wiersz">${wybor(`pokarmy.${i}.typ`, tl('Pokarm'), pary(S.POKARMY))}${p.typ === 'inny' ? pole(`pokarmy.${i}.proc`, tl('Białko'), '%') : ''}${wybor(`pokarmy.${i}.jak`, tl('Porcja'), [['g', tl('W gramach')], ['krazek', tl('Krążek')], ['kostka', tl('Kostka prostokątna')]])}${p.jak === 'kostka' ? pole(`pokarmy.${i}.dl`, tl('Długość'), 'cm') + pole(`pokarmy.${i}.szer`, tl('Szerokość'), 'cm') + pole(`pokarmy.${i}.h`, tl('Grubość'), 'cm') + pole(`pokarmy.${i}.szt`, tl('Sztuk dziennie')) : p.jak === 'krazek' ? pole(`pokarmy.${i}.d`, tl('Średnica'), 'cm') + pole(`pokarmy.${i}.h`, tl('Grubość'), 'cm') + pole(`pokarmy.${i}.szt`, tl('Sztuk dziennie')) : pole(`pokarmy.${i}.g`, tl('Gramów dziennie'))}<button class="maly" data-a="usun-el" data-l="pokarmy" data-i="${i}">Usuń</button></div>`).join('')}<button class="maly" data-a="dodaj-el" data-l="pokarmy">Dodaj pokarm</button><p id="karm-op"></p></fieldset>
+  <fieldset id="f-pokarm"><legend>Pokarm na jeden dzień</legend><p>Białko i azot policzę z rodzaju pokarmu.</p>${(a.pokarmy || []).map((p, i) => tl`<div class="wiersz">${wybor(`pokarmy.${i}.typ`, tl('Pokarm'), pary(S.POKARMY))}${p.typ === 'inny' ? pole(`pokarmy.${i}.proc`, tl('Białko'), '%') : ''}${wybor(`pokarmy.${i}.jak`, tl('Porcja'), [['g', tl('W gramach')], ['krazek', tl('Krążek')], ['kostka', tl('Kostka prostokątna')]])}${p.jak === 'kostka' ? pole(`pokarmy.${i}.dl`, tl('Długość'), 'cm') + pole(`pokarmy.${i}.szer`, tl('Szerokość'), 'cm') + pole(`pokarmy.${i}.h`, tl('Grubość'), 'cm') + pole(`pokarmy.${i}.szt`, tl('Sztuk dziennie')) : p.jak === 'krazek' ? pole(`pokarmy.${i}.d`, tl('Średnica'), 'cm') + pole(`pokarmy.${i}.h`, tl('Grubość'), 'cm') + pole(`pokarmy.${i}.szt`, tl('Sztuk dziennie')) : pole(`pokarmy.${i}.g`, tl('Gramów dziennie'))}<button class="maly" data-a="usun-el" data-l="pokarmy" data-i="${i}">Usuń</button></div>`).join('')}<button class="maly" data-a="dodaj-el" data-l="pokarmy">Dodaj pokarm</button><p id="karm-op"></p></fieldset>
   <fieldset><legend>Filtracja i napowietrzanie</legend>${(a.filtry || []).map((p, i) => tl`<div class="wiersz">${wybor(`filtry.${i}.typ`, tl('Typ'), [['kubelek', tl('Kubełek')], ['sump', tl('Sump')], ['wew', tl('Wewnętrzny')], ['gabka', tl('Gąbkowy')], ['kaskada', tl('Kaskada')]])}${tekst(`filtry.${i}.nazwa`, tl('Model'))}${pole(`filtry.${i}.media`, tl('Wkłady'), 'l')}${pole(`filtry.${i}.przeplyw`, tl('Przepływ z pudełka'), 'l/h')}${pole(`filtry.${i}.zmierzony`, tl('Zmierzony'), 'l/h')}<button class="maly" data-a="usun-el" data-l="filtry" data-i="${i}">Usuń</button></div>`).join('')}<button class="maly" data-a="dodaj-el" data-l="filtry">Dodaj filtr</button><div class="rzad" style="gap:4px 24px;margin:12px 0">${ptak('prefiltr', tl('Prefiltr przed kubełkiem'))}${ptak('napow', tl('Kamień napowietrzający'))}${ptak('uv', tl('Lampa UV'))}</div><div class="siatka">${pole('gabkaDni', tl('Gąbka na wlocie co'), tl('dni'))}${pole('prefDni', tl('Prefiltr co'), tl('dni'))}${pole('kubDni', tl('Kubełek co'), tl('dni'))}</div><p id="filtr-op"></p></fieldset>
   <fieldset id="f-glony"><legend>Światło i glony</legend>${ptak('glony.on', tl('<b>Ogranicz glony</b>'))}<p>${a.glony?.on ? tl`Włączone. Plan obniża cel NO₃ do ${S.GLONY.no3} mg/l i pilnuje PO₄, a zakładka Dziś podaje, co zrobić. Bezpieczeństwo ryb ma zawsze pierwszeństwo.` : tl('Włącz, jeśli bardzo zależy Ci na małej ilości glonów. Dostaniesz niższe cele i listę zadań. Możesz to w każdej chwili wyłączyć.')}</p><div class="siatka">${pole('glony.godz', tl('Światło'), tl('godzin dziennie'))}${wybor('glony.moc', tl('Siła światła'), Object.entries(S.MOC))}${a.glony?.on ? wybor('glony.po4', tl('Cel PO₄'), [['', '1 mg/l'], ['0.25', '0,25 mg/l']]) : ''}</div>${ptak('glony.slonce', tl('Na akwarium pada słońce z okna'))}</fieldset>
   <fieldset><legend>Pokrywa i pokój</legend><div class="siatka">${wybor('oslona', tl('Pokrywa'), pary(S.OSLONY, x => x[0]))}${pole('pokojT', tl('Temperatura w pokoju'), '°C')}${pole('pokojRH', tl('Wilgotność w pokoju'), '%')}</div></fieldset>
@@ -161,7 +224,7 @@ document.addEventListener('change', e => {
   if (el.id === 'plik' || el.id === 'plik-start') return void wczytajKopie(el);
   if (el.id === 'o-lok') { if (el.value === '+') { el.value = lokId(z()); oknoLok(true); } else zmienLok(el.value, lokalizacje().find(l => l.id === el.value).nazwa); return; }
   if (el.dataset.rola) return void zmienRole(el.dataset.rola, el.value);
-  if (el.id === 'zb') { if (el.value === '+') { el.value = st.id; oknoNazwy(true); } else wybierz(el.value); return; }
+  if (el.id === 'zb') { if (el.value === '+') { el.value = st.id; otworzNowe(); } else wybierz(el.value); return; }
   if (!p || !z() || podglad()) return;
   const v = el.dataset.t === 'b' ? el.checked : el.dataset.t === 't' ? el.value : liczba(el.value);
   if (!el.dataset.t && v === null && el.value.trim()) { info(tl('Wpisz liczbę, na przykład 28,5.')); el.value = ''; }
@@ -232,9 +295,9 @@ function okno(typ, w = {}) {
 $('#fdlg').addEventListener('submit', async e => {
   e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
   if (OKNA[dlgW.typ]) return OKNA[dlgW.typ](d);
-  if (dlgW.typ === 'nowe' || dlgW.typ === 'nazwa') {
+  if (dlgW.typ === 'nazwa') {
     const nazwa = d.nazwa.trim(); if (!nazwa) { info(tl('Wpisz nazwę akwarium.')); return $('#d-nazwa').focus(); }
-    $('#dlg').close(); return dlgW.typ === 'nowe' ? dodaj(nazwa, d.model, d.lok) : zmienNazwe(nazwa);
+    $('#dlg').close(); return zmienNazwe(nazwa);
   }
   const w = { aq: st.id, typ: dlgW.typ, t: d.t ? new Date(d.t).getTime() : Date.now() };
   if (w.typ === 'serwis') w.co = d.co; else { w.l = liczba(d.l); if (!w.l) { info(tl('Wpisz liczbę litrów.')); return $('#d-l').focus(); } if (w.l > S.litry(z())) { info(tl('To więcej niż cała woda w akwarium.')); return $('#d-l').focus(); } }
@@ -486,9 +549,10 @@ function rysujPrognoze(p, zwy, c) {
 function rDzis() {
   rMiejsce();
   const a = z(), W = wp(), t = Date.now(), p = S.plan(a, W, t), pr = S.przepis(p.zw, p.l), c = S.cele(p.zef), par = S.parowanie(a, W), h = S.harmonogram(a, W, t), o = S.ostatnie(W), os = S.ostrzezenia(a, W, t), kar = S.karmienie(a), fi = S.filtracja(a), doj = S.dojrzalosc(W);
+  rDalej(a, W, p, pr, kar, o);
   const r = roznica(p.termin), kiedyT = r <= 0 ? tl('Dziś') : r === 1 ? tl('Jutro') : tl`Za ${r} dni`, coIle = co(p.n);
   const dol = W.filter(w => w.typ === 'dolewka').sort((x, y) => y.t - x.t)[0], dolDni = dol ? Math.max(0, Math.round((t - dol.t) / D)) : 1, dolL = Math.min(par.l * (dol ? dolDni : 1), p.V * 0.05);
-  $('#gora').innerHTML = tl`<div><div><h1>${kiedyT} podmień ${p.l} l wody</h1><ul class="fakty"><li><b>${f(p.x * 100, 0)}%</b>wody netto</li><li><b>${coIle}</b>${p.zrodlo === 'pomiary' ? tl('według Twoich testów') : p.uciety ? tl('na razie, ostrożnie') : tl('wartość startowa')}</li>${p.po.ec !== null && Math.abs(p.po.ec - p.EC) > 5 ? tl`<li><b>${f(p.EC, 0)} → ${f(p.po.ec, 0)}</b>µS/cm teraz i po następnej podmianie</li>` : ''}</ul><p>${pr.brak ? tl`Żeby podać przepis na wodę, potrzebuję: ${pr.brak}. <a href="#woda" style="color:#fff">Uzupełnij</a>` : tl`${skladnikiTxt(pr)}. ${p.bezSody ? tl('Bez sody, dopóki NH₄ nie wyniesie 0. ') : ''}Podgrzej do temperatury akwarium${o.temp ? `, ${f(o.temp.v)}°C` : ''}.`}</p>${p.powod ? `<p>${esc(p.powod)}</p>` : ''}<div class="rzad" style="margin-top:20px"><button class="g" data-a="dlg" data-typ="podmiana">Zapisz podmianę</button><button data-a="dlg" data-typ="dolewka">${dolL >= 0.5 ? tl`Dolej ${f(dolL)} l RO` : tl('Zapisz dolewkę')}</button><a href="#raport" style="color:#fff">Raport stanu</a></div></div>${rysunek(a, p)}</div>`;
+  $('#gora').innerHTML = tl`<div><div><h1>${a.kroki && !W.length ? tl`Plan na start: ${p.l} l ${coIle}` : tl`${kiedyT} podmień ${p.l} l wody`}</h1><ul class="fakty"><li><b>${f(p.x * 100, 0)}%</b>wody netto</li><li><b>${coIle}</b>${p.zrodlo === 'pomiary' ? tl('według Twoich testów') : p.uciety ? tl('na razie, ostrożnie') : tl('wartość startowa')}</li>${p.po.ec !== null && Math.abs(p.po.ec - p.EC) > 5 ? tl`<li><b>${f(p.EC, 0)} → ${f(p.po.ec, 0)}</b>µS/cm teraz i po następnej podmianie</li>` : ''}</ul><p>${pr.brak ? tl`Żeby podać przepis na wodę, potrzebuję: ${pr.brak}. <a href="#woda" style="color:#fff">Uzupełnij</a>` : tl`${skladnikiTxt(pr)}. ${p.bezSody ? tl('Bez sody, dopóki NH₄ nie wyniesie 0. ') : ''}Podgrzej do temperatury akwarium${o.temp ? `, ${f(o.temp.v)}°C` : ''}.`}</p>${p.powod ? `<p>${esc(p.powod)}</p>` : ''}<div class="rzad" style="margin-top:20px"><button class="g" data-a="dlg" data-typ="podmiana">Zapisz podmianę</button><button data-a="dlg" data-typ="dolewka">${dolL >= 0.5 ? tl`Dolej ${f(dolL)} l RO` : tl('Zapisz dolewkę')}</button><a href="#raport" style="color:#fff">Raport stanu</a></div></div>${rysunek(a, p)}</div>`;
   const serw = [['gabka', 'gabkaDni'], a.prefiltr && ['prefiltr', 'prefDni'], (a.filtry || []).some(q => q.typ === 'kubelek') && ['kubelek', 'kubDni']].filter(Boolean).map(([k, d]) => { const ost = W.filter(w => w.typ === 'serwis' && w.co === k).sort((x, y) => y.t - x.t)[0]; const baza = ost?.t ?? (k === 'kubelek' && a.start ? new Date(a.start + 'T12:00').getTime() : null); return a[d] ? tl`<div><dt>${SERWIS[k]}, co ${f(a[d], 0)} dni</dt><dd class="${baza && baza + a[d] * D < t ? 'uwaga' : ''}">${baza ? kiedy(baza + a[d] * D) : tl('zapisz pierwsze')}</dd></div>` : ''; }).join('');
   const pora = h.lista.filter(x => x.pora), zwy = a.zwyklaL > 0 && a.zwyklaDni > 0 ? { x: Math.min(1, a.zwyklaL / p.V), n: a.zwyklaDni } : null;
   const mkh = p.g ?? p.gKarm;
@@ -550,18 +614,19 @@ function rPrzyklad() {
   $('#prz-r').innerHTML = rysunek(a, p).replace(/(id="|#)(wo|sz|ryba)\b/g, '$1prz-$2'); // własne id, bo ukryty rysunek nie oddaje wzorów
 }
 $('#kulki').innerHTML = Sponsorzy.LISTA.map(([k, n, u]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}"><img src="logo-${k}.webp" alt="${n}" width="84" height="84" loading="lazy"></a>`).join('');
-const WIDOKI = { dzis: rDzis, pomiary: rPomiary, woda: rWoda, akwarium: rAkw, raport: rRaport, wiedza: null, start: null, instrukcja: null };
+const WIDOKI = { dzis: rDzis, pomiary: rPomiary, woda: rWoda, akwarium: rAkw, raport: rRaport, wiedza: null, start: null, instrukcja: null, nowe: null };
 let ostWidok = null;
 function rysuj() {
   // Bez konta pierwsza jest strona główna, po zalogowaniu od razu plan
-  const got = st.gotZ && st.gotW && (st.gotO || st.zb.length > 0), zKontem = konto || window.claude || pam.get('dyskowce-konto'), h = location.hash.slice(1), w0 = Object.hasOwn(WIDOKI, h) ? h : zKontem ? 'dzis' : 'start', w = podglad() && !['wiedza', 'start', 'instrukcja'].includes(w0) ? 'raport' : w0, stale = w === 'wiedza' || w === 'instrukcja', glowna = w === 'start' || (!stale && got && !z());
-  $('#pusto').hidden = !glowna; $('#instrukcja').hidden = w !== 'instrukcja'; $('#laduje').hidden = got || stale || glowna;
+  const got = st.gotZ && st.gotW && (st.gotO || st.zb.length > 0), zKontem = konto || window.claude || pam.get('dyskowce-konto'), h = location.hash.slice(1), w0 = Object.hasOwn(WIDOKI, h) ? h : zKontem ? 'dzis' : 'start', w = podglad() && !['wiedza', 'start', 'instrukcja', 'nowe'].includes(w0) ? 'raport' : w0, stale = w === 'wiedza' || w === 'instrukcja', kreator = w === 'nowe' && got, glowna = w === 'start' || (!stale && !kreator && got && !z());
+  $('#pusto').hidden = !glowna; $('#instrukcja').hidden = w !== 'instrukcja'; $('#laduje').hidden = got || stale || glowna; $('#nowe').hidden = !kreator;
   $('#hero-moje').hidden = !z(); $('#hero-nowe').hidden = !!z(); $('#hero-konto').hidden = $('#pusto-konto').hidden = !chmura || !!konto; $('#hero-nowe').textContent = chmura && !konto ? tl('Zacznij bez logowania') : tl('Dodaj pierwsze akwarium');
   $('#hero-kod').hidden = !chmura;
   document.body.classList.toggle('bez', !z()); document.body.classList.toggle('podglad', podglad());
   for (const e of $$('[data-w]')) e.hidden = e.dataset.w !== w || (w !== 'wiedza' && !(got && z()));
   for (const n of $$('nav a')) n.hash === '#' + w ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current');
   if (w !== ostWidok) { ostWidok = w; scrollTo(0, 0); }
+  if (kreator && !(nowe && $('#fnowe').contains(document.activeElement))) rNowe(); // odświeżenie danych w tle nie przerywa pisania
   for (const s of wykresy.keys()) if (!s.isConnected) { roW.unobserve(s); wykresy.delete(s); }
   if (got && z()) WIDOKI[w]?.();
 }
@@ -594,7 +659,11 @@ let pewne = null; // przycisk usuwania czekający na drugie kliknięcie
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
   const potw = () => { if (pewne === b) return true; pewne = b; b.dataset.byl = b.textContent; b.textContent = tl('Na pewno?'); setTimeout(() => { if (pewne === b) { b.textContent = b.dataset.byl; pewne = null; } }, 4000); return false; };
-  if (a === 'nowe') oknoNazwy(true);
+  if (a === 'nowe') otworzNowe();
+  if (a === 'nowe-pomin') zakoncz(false);
+  if (a === 'nowe-wstecz') { if (nowe.nr > 1) przejdz(nowe.nr - 1); else { nowe = null; pam.set('dyskowce-nowe', null); location.hash = z() ? 'dzis' : 'start'; } }
+  if (a === 'ukryj-dalej') { st.zb = st.zb.map(q => (q.id === st.id ? { ...q, kroki: false } : q)); zapiszPola(st.id, { kroki: false }); rysuj(); }
+  if (a === 'pokarm') { location.hash = 'akwarium'; setTimeout(() => { $('#f-pokarm').scrollIntoView(); $('#z-pokarmy-0-g')?.focus({ preventScroll: true }); }, 60); }
   if (a === 'do') document.getElementById(b.dataset.do).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   if (a === 'zaloguj') oknoKonta('wejdz');
   if (a === 'aktual') aktualizuj(b);
@@ -604,7 +673,7 @@ document.addEventListener('click', async e => {
   if (a === 'wyloguj') wylogujSie();
   if (a === 'przenies') przenies();
   if (a === 'jezyk' && b.dataset.kod !== Jezyk.kod) { try { localStorage.setItem('dyskowce-jezyk', b.dataset.kod); } catch { return info(tl('Przeglądarka blokuje zapis, więc nie zapamięta języka.')); } location.reload(); }
-  if (a === 'nazwij') oknoNazwy(false);
+  if (a === 'nazwij') oknoNazwy();
   if (a === 'zapros') oknoZapros();
   if (a === 'kod') oknoKod();
   if (a === 'lok-nazwa') oknoLok(false);

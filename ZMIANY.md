@@ -2,6 +2,11 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 2.5 (26 grudnia 2026)
+
+- nowe akwarium zakłada się w trzech krokach: zbiornik i ryby, skąd bierzesz wodę, pierwszy test; pola są puste, a na końcu od razu widać plan
+- karta „Co dalej” na ekranie Dziś prowadzi nową osobę od testów do planu z jej własnych wyników i znika, gdy wszystko jest zrobione; akwaria założone wcześniej jej nie mają
+
 ## 2.4 (26 grudnia 2026)
 
 - czytelniejsza prognoza na ekranie Dziś: nad wykresem jest wniosek (za ile dni osiągniesz cel z planem, a za ile przy dotychczasowych podmianach), zakres docelowy jest podpisany, pod wykresem jest objaśnienie linii

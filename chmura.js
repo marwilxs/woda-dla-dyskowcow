@@ -27,7 +27,7 @@ const kolekcja = (uid, nazwa) => {
 };
 
 export const naBlad = f => { poBledzie = f; };
-export const naKonto = f => onAuthStateChanged(auth, u => f(u && !u.isAnonymous ? { uid: u.uid, imie: (u.displayName || '').split(' ')[0], nazwa: u.email || u.displayName || 'konto Google', zb: kolekcja(u.uid, 'zbiorniki'), wp: kolekcja(u.uid, 'wpisy'), osoby: kolekcja(u.uid, 'osoby'), dostepy: kolekcja(u.uid, 'dostepy') } : null));
+export const naKonto = f => onAuthStateChanged(auth, u => f(u && !u.isAnonymous ? { uid: u.uid, imie: (u.displayName || '').split(' ')[0], mail: u.email || '', nazwa: u.email || u.displayName || 'konto Google', zb: kolekcja(u.uid, 'zbiorniki'), wp: kolekcja(u.uid, 'wpisy'), osoby: kolekcja(u.uid, 'osoby'), dostepy: kolekcja(u.uid, 'dostepy') } : null));
 
 // ── Wspólne akwaria ─────────────────────────────────────────
 export const cudze = wl => ({ zb: kolekcja(wl, 'zbiorniki'), wp: kolekcja(wl, 'wpisy'), osoby: kolekcja(wl, 'osoby') });
@@ -52,7 +52,7 @@ export async function dolacz(kod, nazwa) {
   const razem = k => [...new Set([...(byl?.[k] || []), ...z[k]])], b = writeBatch(fs);
   b.set(moj, { kod, nazwa, mail: u.email, wlN: z.wlN, lok: { ...byl?.lok, [z.lok]: z.rola }, akw: razem('akw'), edy: razem('edy'), utw: Date.now() });
   b.update(zaproszenie(kod), { uzyl: u.uid });
-  b.set(doc(fs, 'akwaria', u.uid, 'dostepy', z.wl), { utw: Date.now() });
+  b.set(doc(fs, 'akwaria', u.uid, 'dostepy', z.wl), { utw: Date.now(), ...(z.wlMail ? { wlMail: z.wlMail } : {}) }, { merge: true });
   await b.commit(); return z.wl;
 }
 

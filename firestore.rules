@@ -22,8 +22,8 @@ service cloud.firestore {
         allow read, delete: if wlasne();
         allow create, update: if wlasne() && male();
         allow get: if widzi(id);
-        // Lokalizacja decyduje o tym, kto ma dostęp, więc zmienia ją tylko właściciel.
-        allow update: if edytuje(id) && male() && !zmienione().hasAny(['lok', 'lokN', 'utw']);
+        // Nazwę akwarium, lokalizację i jej nazwę zmienia tylko właściciel.
+        allow update: if edytuje(id) && male() && !zmienione().hasAny(['nazwa', 'lok', 'lokN', 'utw']);
       }
 
       match /wpisy/{id} {
@@ -72,6 +72,7 @@ service cloud.firestore {
       allow list, delete: if konto() && resource.data.wl == ja();
       allow create: if konto() && nowy().wl == ja() && male() && kod.size() >= 8 && !('uzyl' in nowy())
                     && nowy().rola in ['edycja', 'podglad'] && nowy().akw is list && nowy().edy is list
+                    && (!('wlMail' in nowy()) || nowy().wlMail == request.auth.token.email)
                     && nowy().do < request.time + duration.value(8, 'd');
       allow update: if konto() && resource.data.wl != ja() && !('uzyl' in resource.data) && request.time < resource.data.do
                     && zmienione().hasOnly(['uzyl']) && nowy().uzyl == ja();

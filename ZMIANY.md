@@ -2,6 +2,14 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 2.2 (26 grudnia 2026)
+
+- lista akwariów dzieli się na „Moje” i „Udostępnione mi”
+- przy cudzym akwarium na górze każdego ekranu jest żółty pasek z lokalizacją, imieniem i e-mailem właściciela; te same dane są w raporcie i w oknie zapisu podmiany
+- przy tworzeniu kodu aplikacja uprzedza, że zaproszona osoba zobaczy imię i e-mail właściciela
+- nazwę akwarium, lokalizację i jej nazwę zmienia tylko właściciel; tego samego pilnują nowe reguły bazy, które trzeba opublikować w konsoli
+- nazwy lokalizacji jednego właściciela nie mogą się powtarzać, także z inną wielkością liter lub odstępami; akwaria z kopii trafiają do istniejącej lokalizacji o tej samej nazwie
+
 ## 2.1 (26 grudnia 2026)
 
 - lokalizacja i zapraszanie osób są na górze zakładki Akwarium, a nie pod całym formularzem

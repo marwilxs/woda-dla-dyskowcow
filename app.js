@@ -13,7 +13,7 @@ const NAZWY = { nh4: ['NH₄', 'mg/l', 2], no2: ['NO₂', 'mg/l', 2], no3: ['NO�
 const POZ = { alarm: 'Pilne', uwaga: 'Uwaga', info: 'Warto wiedzieć' };
 
 // ── Stan i zapis ────────────────────────────────────────────
-// Akwaria udostępnione przez kogoś mają pola _wl (id właściciela), _wlN (jego imię) i _rola. Nigdy nie trafiają do bazy.
+// Akwaria udostępnione przez kogoś mają pola _wl (id właściciela), _wlN (jego imię), _wlM (e-mail, jeśli był w zaproszeniu) i _rola. Nigdy nie trafiają do bazy.
 const st = { zb: [], wp: [], id: null, zrodlo: null, gotZ: false, gotW: false, gotO: true, edyt: null, osoby: [], kody: [] };
 let kolZ = null, kolW = null, tInfo;
 const pam = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
@@ -31,7 +31,8 @@ const lokalnie = () => pam.set('dyskowce-dane', { zb: st.zb, wp: st.wp });
 
 const czeka = {}; // zmienione pola akwariów, zapisywane po kolei
 let pisze = false, tZapis;
-const zapiszPola = (id, pola) => { czeka[id] = { ...czeka[id], ...pola }; stan('Zapisuję…'); clearTimeout(tZapis); tZapis = setTimeout(oproznij, 500); };
+const TYLKO_WL = ['nazwa', 'lok', 'lokN']; // zmienia je tylko właściciel, tego samego pilnują reguły bazy
+const zapiszPola = (id, pola) => { if (st.zb.find(a => a.id === id)?._wl && TYLKO_WL.some(k => k in pola)) return info('Nazwę i lokalizację zmienia tylko właściciel akwarium.'); czeka[id] = { ...czeka[id], ...pola }; stan('Zapisuję…'); clearTimeout(tZapis); tZapis = setTimeout(oproznij, 500); };
 addEventListener('pagehide', () => { if (Object.keys(czeka).length) oproznij(); }); // zmiana sprzed chwili nie ginie przy zamknięciu
 async function oproznij() {
   if (pisze) return;
@@ -70,6 +71,7 @@ function oknoNazwy(nowe) {
   $('#dlg').showModal(); $('#d-nazwa').select();
 }
 function zmienNazwe(nazwa) {
+  if (z()._wl) return info('Nazwę zmienia tylko właściciel akwarium.');
   st.zb = st.zb.map(a => (a.id === st.id ? { ...a, nazwa } : a)); zapiszPola(st.id, { nazwa }); formularze(); rysuj();
 }
 async function dodaj(nazwa, model, lok) {
@@ -90,10 +92,11 @@ const ptak = (p, l) => `<label class="ptak"><input id="z-${p.replace(/\./g, '-')
 const pary = (o, n = x => x.nazwa) => Object.entries(o).map(([k, v]) => [k, n(v)]);
 
 function listaZb() {
-  const sel = $('#zb'), gr = new Map(), opc = l => l.map(a => `<option value="${esc(a.id)}"${a.id === st.id ? ' selected' : ''}>${esc(a.nazwa)}</option>`).join('');
-  for (const a of st.zb) { const k = kluczLok(a); gr.set(k, [...(gr.get(k) || []), a]); }
-  sel.innerHTML = (gr.size > 1 || st.zb.some(a => a._wl) ? [...gr.values()].map(l => `<optgroup label="${esc(nazwaLok(l[0]))}${l[0]._wl ? `, udostępnia ${esc(l[0]._wlN)}` : ''}">${opc(l)}</optgroup>`).join('') : opc(st.zb)) + '<option value="+">+ Nowe akwarium</option>';
-  sel.hidden = !st.zb.length; $('#nazwij').hidden = !st.zb.length || podglad();
+  const sel = $('#zb'), gr = new Map(), opc = l => l.map(a => `<option value="${esc(a.id)}"${a.id === st.id ? ' selected' : ''}>${esc(a.nazwa)}</option>`).join(''), cudze = st.zb.some(a => a._wl);
+  for (const a of [...st.zb].sort((x, y) => !!x._wl - !!y._wl)) { const k = kluczLok(a); gr.set(k, [...(gr.get(k) || []), a]); } // najpierw własne
+  sel.innerHTML = (gr.size > 1 || cudze ? [...gr.values()].map(l => `<optgroup label="${cudze ? (l[0]._wl ? 'Udostępnione mi: ' : 'Moje: ') : ''}${esc(gdzie(l[0]))}">${opc(l)}</optgroup>`).join('') : opc(st.zb)) + '<option value="+">+ Nowe akwarium</option>';
+  $('#czyje').hidden = !z()?._wl; $('#czyje').innerHTML = z()?._wl ? `<b>Cudze akwarium.</b> ${esc(gdzie(z()))}` : '';
+  sel.hidden = !st.zb.length; $('#nazwij').hidden = !z() || !!z()._wl;
 }
 function formularze() {
   listaZb();
@@ -185,7 +188,7 @@ async function wczytajKopie(el) {
   const idOk = q => q && typeof q === 'object' && typeof q.id === 'string';
   if (!Array.isArray(d?.zb) || !Array.isArray(d?.wp) || !d.zb.every(a => idOk(a) && Array.isArray(a.pokarmy) && Array.isArray(a.filtry)) || !d.wp.every(w => idOk(w) && S.jest(w.t))) return info('To nie jest kopia z tej aplikacji.');
   const dodajDo = (stare, nowe) => [...stare.filter(a => !nowe.some(b => b.id === a.id)), ...nowe];
-  st.zb = dodajDo(st.zb, d.zb); st.wp = dodajDo(st.wp, d.wp); const ok = lokalnie(); location.hash = 'dzis';
+  d.zb = dopasujLok(d.zb); st.zb = dodajDo(st.zb, d.zb); st.wp = dodajDo(st.wp, d.wp); const ok = lokalnie(); location.hash = 'dzis';
   wybierz(d.zb[0]?.id ?? st.id); info(ok ? 'Kopia wczytana.' : 'Wczytane, ale przeglądarka blokuje zapis.');
 }
 
@@ -223,7 +226,7 @@ function okno(typ, w = {}) {
   dlgW = { typ, id: w.id }; const p = S.plan(z(), wp(), Date.now()), par = S.parowanie(z(), wp()).l;
   const T = { podmiana: 'Podmiana wody', dolewka: 'Dolewka', serwis: 'Czyszczenie' }[typ], n = v => esc(S.jest(v) ? String(v).replace('.', ',') : '');
   const inni = typ === 'podmiana' && !w.id && wp().filter(q => q.typ === typ && Date.now() - q.t < D / 2 && Date.now() >= q.t && autor(q) && autor(q) !== 'Ty').sort((a, b) => b.t - a.t)[0];
-  $('#fdlg').innerHTML = `<h2 id="dlg-t">${T}</h2>${inni ? `<p class="uwaga" style="margin:0"><b>${esc(autor(inni))}: podmiana ${f(inni.l)} l już zapisana</b>, ${esc(dataKr(inni.t))}. Dodaj wpis tylko wtedy, gdy to kolejna podmiana.</p>` : ''}${typ === 'serwis' ? `<label for="d-co">Co<select id="d-co" name="co">${Object.entries(SERWIS).map(([k, v]) => `<option value="${k}"${w.co === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>` : `<label for="d-l">Ile <small>l</small><input id="d-l" name="l" inputmode="decimal" value="${n(w.l ?? (typ === 'podmiana' ? p.l : Math.round(par * 10) / 10))}"></label>`}${typ === 'podmiana' ? `<label for="d-po">Przewodność w akwarium po podmianie <small>µS/cm, jeśli zmierzona</small><input id="d-po" name="ec" inputmode="decimal" value="${n(w.ec)}"></label><label for="d-ec">Przewodność nowej wody przed wlaniem <small>µS/cm, jeśli zmierzona</small><input id="d-ec" name="ecW" inputmode="decimal" value="${n(w.ecW)}"></label>` : ''}<label for="d-t">Kiedy <small>puste = teraz</small><input id="d-t" name="t" type="datetime-local" value="${w.t ? lokalna(w.t) : ''}"></label><label for="d-uw">Uwagi<input id="d-uw" name="uw" maxlength="300" value="${esc(w.uw)}"></label><p id="d-blad" class="alarm" role="alert"></p><div class="rzad"><button class="g" value="ok">Zapisz</button><button type="button" data-a="zamknij">Anuluj</button></div>`;
+  $('#fdlg').innerHTML = `<h2 id="dlg-t">${T}</h2>${z()._wl ? `<p style="margin:0">Akwarium <b>${esc(z().nazwa)}</b>, ${esc(gdzie(z()))}</p>` : ''}${inni ? `<p class="uwaga" style="margin:0"><b>${esc(autor(inni))}: podmiana ${f(inni.l)} l już zapisana</b>, ${esc(dataKr(inni.t))}. Dodaj wpis tylko wtedy, gdy to kolejna podmiana.</p>` : ''}${typ === 'serwis' ? `<label for="d-co">Co<select id="d-co" name="co">${Object.entries(SERWIS).map(([k, v]) => `<option value="${k}"${w.co === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>` : `<label for="d-l">Ile <small>l</small><input id="d-l" name="l" inputmode="decimal" value="${n(w.l ?? (typ === 'podmiana' ? p.l : Math.round(par * 10) / 10))}"></label>`}${typ === 'podmiana' ? `<label for="d-po">Przewodność w akwarium po podmianie <small>µS/cm, jeśli zmierzona</small><input id="d-po" name="ec" inputmode="decimal" value="${n(w.ec)}"></label><label for="d-ec">Przewodność nowej wody przed wlaniem <small>µS/cm, jeśli zmierzona</small><input id="d-ec" name="ecW" inputmode="decimal" value="${n(w.ecW)}"></label>` : ''}<label for="d-t">Kiedy <small>puste = teraz</small><input id="d-t" name="t" type="datetime-local" value="${w.t ? lokalna(w.t) : ''}"></label><label for="d-uw">Uwagi<input id="d-uw" name="uw" maxlength="300" value="${esc(w.uw)}"></label><p id="d-blad" class="alarm" role="alert"></p><div class="rzad"><button class="g" value="ok">Zapisz</button><button type="button" data-a="zamknij">Anuluj</button></div>`;
   $('#dlg').showModal();
 }
 $('#fdlg').addEventListener('submit', async e => {
@@ -284,7 +287,17 @@ function wykres(svg, { serie, pasmo, linia, osX, m = 0 }) {
 // Lokalizacja to pola lok i lokN w akwarium. Akwarium bez nich (z wersji 1.x) należy do lokalizacji „Dom”.
 const lokId = a => a.lok || 'dom', kluczLok = a => `${a._wl || ''}|${lokId(a)}`, wLok = a => st.zb.filter(q => kluczLok(q) === kluczLok(a));
 const nazwaLok = a => wLok(a).find(q => q.lokN)?.lokN || a.lokN || 'Dom';
+// Imię i e-mail właściciela, bo dwie osoby mogą mieć to samo imię i tak samo nazwaną lokalizację
+const wlasciciel = a => a._wlN + (a._wlM ? ` (${a._wlM})` : ''), gdzie = a => nazwaLok(a) + (a._wl ? ` · ${wlasciciel(a)}` : '');
 const lokalizacje = () => [...new Set(st.zb.filter(a => !a._wl).map(lokId))].map(id => { const akw = st.zb.filter(a => !a._wl && lokId(a) === id); return { id, nazwa: nazwaLok(akw[0]), akw }; });
+// Nazwy lokalizacji jednego właściciela nie mogą się powtarzać, także z inną wielkością liter lub odstępami
+const czystaNazwa = n => n.trim().replace(/\s+/g, ' '), tenSam = (a, b) => czystaNazwa(a).toLowerCase() === czystaNazwa(b).toLowerCase();
+const zajeta = (n, poza) => lokalizacje().find(l => l.id !== poza && tenSam(l.nazwa, n));
+// Akwaria z pliku lub sprzed logowania trafiają do istniejącej lokalizacji o tej samej nazwie
+function dopasujLok(nowe) {
+  const nazwa = a => nowe.find(q => lokId(q) === lokId(a) && q.lokN)?.lokN || 'Dom', l = lokalizacje();
+  return nowe.map(a => { const t = l.find(q => q.id === lokId(a)) || l.find(q => tenSam(q.nazwa, nazwa(a))); return t && (t.id !== lokId(a) || t.nazwa !== nazwa(a)) ? { ...a, lok: t.id, lokN: t.nazwa } : a; });
+}
 const opcjeLok = w => lokalizacje().map(l => `<option value="${esc(l.id)}"${l.id === w ? ' selected' : ''}>${esc(l.nazwa)}</option>`).join('');
 const ROLE = { edycja: 'Edycja', podglad: 'Podgląd raportu' };
 const osobyLok = id => st.osoby.filter(o => o.lok?.[id]);
@@ -305,13 +318,14 @@ function zmienLok(lok, lokN) {
 let osobyHtml = '';
 // Pasek na ekranie Dziś: gdzie jest akwarium, kto ma dostęp i zapraszanie
 function rMiejsce() {
-  const a = z(), os = a._wl ? [] : osobyLok(lokId(a));
-  const kto = a._wl ? `Udostępnia ${esc(a._wlN)}` : !konto ? 'Tylko w tej przeglądarce' : os.length ? `Dostęp: Ty, ${os.map(o => esc(o.nazwa)).join(', ')}` : 'Dostęp masz tylko Ty';
-  $('#miejsce .rzad').innerHTML = `<a href="#akwarium">Lokalizacja: <b>${esc(nazwaLok(a))}</b><small>${kto}</small></a>${konto && !a._wl && !st.brakRegul ? '<button class="maly" data-a="zapros">Zaproś osobę</button>' : ''}`;
+  const a = z(); $('#miejsce').hidden = !!a._wl; if (a._wl) return;
+  const os = osobyLok(lokId(a));
+  const kto = !konto ? 'Tylko w tej przeglądarce' : os.length ? `Dostęp: Ty, ${os.map(o => esc(o.nazwa)).join(', ')}` : 'Dostęp masz tylko Ty';
+  $('#miejsce .rzad').innerHTML = `<a href="#akwarium">Lokalizacja: <b>${esc(nazwaLok(a))}</b><small>${kto}</small></a>${konto && !st.brakRegul ? '<button class="maly" data-a="zapros">Zaproś osobę</button>' : ''}`;
 }
 function rOsoby() {
   const a = z(), l = lokId(a), os = a._wl ? [] : osobyLok(l), kody = a._wl ? [] : st.kody.filter(k => k.lok === l && !k.uzyl && k.do > Date.now());
-  const html = `<h2>Lokalizacja i osoby</h2>${a._wl ? `<p>To akwarium jest w lokalizacji „${esc(nazwaLok(a))}”. Udostępnia je ${esc(a._wlN)}. ${a._rola === 'edycja' ? 'Możesz wpisywać pomiary i podmiany oraz zmieniać ustawienia. Zaprasza i usuwa akwaria tylko właściciel.' : ''}</p><button class="maly" data-a="opusc">Zrezygnuj z dostępu</button>`
+  const html = `<h2>Lokalizacja i osoby</h2>${a._wl ? `<p>To akwarium jest w lokalizacji „${esc(nazwaLok(a))}”. Właściciel: ${esc(wlasciciel(a))}. ${a._rola === 'edycja' ? 'Możesz wpisywać pomiary i podmiany oraz zmieniać ustawienia. Nazwę i lokalizację zmienia tylko właściciel, on też zaprasza osoby i usuwa akwaria.' : ''}</p><button class="maly" data-a="opusc">Zrezygnuj z dostępu</button>`
     : `<p>Miejsce z akwariami, na przykład dom albo biuro. Zaproszone osoby widzą wszystkie jego akwaria.</p><div class="rzad" style="align-items:end"><label for="o-lok" style="flex:0 1 300px">To akwarium jest w<select id="o-lok">${opcjeLok(l)}<option value="+">+ Nowa lokalizacja</option></select></label><button data-a="lok-nazwa">Zmień nazwę lokalizacji</button></div>
     <h3 style="margin-top:20px">Kto ma dostęp do „${esc(nazwaLok(a))}”</h3>${!konto ? `<p>${chmura ? 'Zaloguj się, żeby zaprosić domowników. Każdy używa własnego konta.' : 'Zapraszanie działa po zalogowaniu.'}</p>${chmura ? '<button class="g" data-a="zaloguj">Zaloguj się</button>' : ''}` : st.brakRegul ? '<p>Udostępnianie nie jest jeszcze włączone w bazie. Twoje akwaria działają normalnie.</p>'
     : `<div class="rzad" style="margin-top:12px"><button class="g" data-a="zapros">Zaproś osobę</button><button data-a="kod">Mam kod od kogoś</button></div><ul class="osoby"><li><span><b>Ty</b><small>${esc(konto.nazwa)}</small></span><span>Właściciel</span></li>${os.map(o => `<li><span><b>${esc(o.nazwa)}</b><small>${esc(o.mail)}</small></span><span class="rzad"><select data-rola="${esc(o.id)}" aria-label="Uprawnienia: ${esc(o.nazwa)}">${Object.entries(ROLE).map(([k, n]) => `<option value="${k}"${o.lok[l] === k ? ' selected' : ''}>${n}</option>`).join('')}</select><button class="maly" data-a="usun-osobe" data-id="${esc(o.id)}">Odbierz dostęp</button></span></li>`).join('')}${kody.map(k => `<li><span><b>Kod ${ladnyKod(k.kod)}</b><small>${ROLE[k.rola]}, czeka na użycie, ważny do ${esc(dataKr(k.do))}</small></span><span class="rzad"><button class="maly" data-a="kopiuj" data-tekst="${esc(zacheta(k.kod))}">Kopiuj</button><button class="maly" data-a="usun-kod" data-kod="${esc(k.kod)}">Unieważnij</button></span></li>`).join('')}</ul>`}`}
@@ -327,7 +341,7 @@ function oknoLok(nowa) {
 const mojeImie = () => pam.get('dyskowce-imie') || st.osoby[0]?.wlN || konto?.imie || '';
 const poleImie = () => `<label for="d-imie">Twoje imię<input id="d-imie" name="imie" maxlength="40" autocomplete="given-name" value="${esc(mojeImie())}"></label>`;
 function oknoZapros() {
-  oknoHtml('zapros', 'Zaproś osobę', `<p style="margin:0">Dostęp obejmie wszystkie akwaria w lokalizacji „${esc(nazwaLok(z()))}”: ${wLok(z()).map(a => esc(a.nazwa)).join(', ')}.</p><label for="d-rola">Co może robić<select id="d-rola" name="rola"><option value="edycja">Edycja: wpisuje pomiary i podmiany, zmienia ustawienia</option><option value="podglad">Podgląd: widzi tylko raport stanu</option></select></label>${poleImie()}`, 'Utwórz kod');
+  oknoHtml('zapros', 'Zaproś osobę', `<p style="margin:0">Dostęp obejmie wszystkie akwaria w lokalizacji „${esc(nazwaLok(z()))}”: ${wLok(z()).map(a => esc(a.nazwa)).join(', ')}.</p><label for="d-rola">Co może robić<select id="d-rola" name="rola"><option value="edycja">Edycja: wpisuje pomiary i podmiany, zmienia ustawienia</option><option value="podglad">Podgląd: widzi tylko raport stanu</option></select></label>${poleImie()}${konto.mail ? `<p class="maly2" style="margin:0">Ta osoba zobaczy Twoje imię i adres ${esc(konto.mail)}, żeby nie pomylić Twoich akwariów z innymi.</p>` : ''}`, 'Utwórz kod');
 }
 function oknoKod() {
   if (!chmura) return info('Dołączanie wymaga internetu. Odśwież stronę i spróbuj ponownie.');
@@ -337,16 +351,16 @@ function oknoKod() {
 }
 const BLEDY_KODU = { brak: 'Nie ma takiego kodu. Sprawdź, czy jest dobrze przepisany.', wlasny: 'To Twój własny kod. Podaj go osobie, którą zapraszasz.', zuzyty: 'Ten kod został już użyty. Poproś o nowy.', stary: 'Ten kod stracił ważność. Poproś o nowy.', mam: 'Masz już dostęp do tej lokalizacji. Uprawnienia zmienia jej właściciel.' };
 const OKNA = {
-  lokNowa(d) { const n = d.lokN.trim(); if (!n) return info('Wpisz nazwę lokalizacji.'); if (lokalizacje().some(l => l.nazwa.toLowerCase() === n.toLowerCase())) return info('Masz już taką lokalizację.'); $('#dlg').close(); zmienLok(nowyId(), n); },
+  lokNowa(d) { if (z()._wl) return; const n = czystaNazwa(d.lokN), jest = zajeta(n); if (!n) return info('Wpisz nazwę lokalizacji.'); if (jest) return info(`Masz już lokalizację „${jest.nazwa}”. Wpisz inną nazwę albo wybierz ją z listy.`); $('#dlg').close(); zmienLok(nowyId(), n); },
   lokNazwa(d) {
-    const lokN = d.lokN.trim(), lok = lokId(z()); if (!lokN) return info('Wpisz nazwę lokalizacji.'); if (lokalizacje().some(l => l.id !== lok && l.nazwa.toLowerCase() === lokN.toLowerCase())) return info('Masz już taką lokalizację.');
+    if (z()._wl) return; const lokN = czystaNazwa(d.lokN), lok = lokId(z()), jest = zajeta(lokN, lok); if (!lokN) return info('Wpisz nazwę lokalizacji.'); if (jest) return info(`Masz już lokalizację „${jest.nazwa}”. Wpisz inną nazwę.`);
     $('#dlg').close(); for (const a of wLok(z())) zapiszPola(a.id, { lok, lokN }); st.zb = st.zb.map(a => (!a._wl && lokId(a) === lok ? { ...a, lok, lokN } : a)); listaZb(); rysuj();
   },
   async zapros(d) {
     const wlN = d.imie.trim(), a = z(), akw = wLok(a).map(q => q.id); if (!wlN) { info('Wpisz swoje imię, zobaczy je zaproszona osoba.'); return $('#d-imie').focus(); }
     pam.set('dyskowce-imie', wlN); $('#d-ok').disabled = true;
     try {
-      const kod = await chmura.zapros({ wlN, lok: lokId(a), lokN: nazwaLok(a), rola: d.rola, akw, edy: d.rola === 'edycja' ? akw : [] });
+      const kod = await chmura.zapros({ wlN, ...(konto.mail ? { wlMail: konto.mail } : {}), lok: lokId(a), lokN: nazwaLok(a), rola: d.rola, akw, edy: d.rola === 'edycja' ? akw : [] });
       oknoHtml('gotowe', 'Kod zaproszenia', `<p class="kod">${ladnyKod(kod)}</p><p style="margin:0">Przekaż go tej osobie. Po zalogowaniu na swoje konto wybierze „Mam kod zaproszenia” i go wpisze. Kod działa raz i jest ważny 7 dni.</p><button type="button" data-a="kopiuj" data-tekst="${esc(zacheta(kod))}">Kopiuj wiadomość z kodem</button>`);
     } catch (e) { info(e?.code === 'permission-denied' ? 'Udostępnianie nie jest jeszcze włączone w bazie.' : 'Nie udało się. Sprawdź internet i spróbuj ponownie.'); if ($('#d-ok')) $('#d-ok').disabled = false; }
   },
@@ -386,22 +400,23 @@ function podlaczWspolne() {
   konto.dostepy.onSnapshot(s => {
     if (s.metadata.fromCache && s.empty) return;
     const wl = s.docs.map(d => d.id); for (const w of [...cudze.keys()]) if (!wl.includes(w)) odlacz(w);
-    for (const w of wl) if (!cudze.has(w)) podlaczCudze(w);
+    for (const d of s.docs) { const c = cudze.get(d.id), m = d.data().wlMail || ''; if (!c) podlaczCudze(d.id, m); else if (c.mail !== m) { c.mail = m; for (const id of c.nasluch.keys()) c.poznany(id); } }
     if (!wl.length) { st.gotO = true; pokaz(); }
   }, brak);
 }
-function podlaczCudze(wl) {
-  const c = { ...chmura.cudze(wl), nasluch: new Map(), stop: () => {} }; cudze.set(wl, c);
+function podlaczCudze(wl, mail) {
+  const c = { ...chmura.cudze(wl), mail, nasluch: new Map(), stop: () => {} }; cudze.set(wl, c);
   const gotowe = () => { if (!st.gotO) st.gotO = true; pokaz(); };
   const poznany = (id, dok) => { // akwarium pokazujemy dopiero z jego wpisami, żeby plan nie mignął bez testów
     const b = c.nasluch.get(id); if (!b || !b.dok || !b.wp) return; const byl = st.zb.find(a => a.id === id);
-    const a = { ...structuredClone(b.dok), ...czeka[id], id, _wl: wl, _wlN: c.ja.wlN || 'właściciel', _rola: c.ja.edy.includes(id) ? 'edycja' : 'podglad' }, wp = b.wp, inne = uporz(a) !== uporz(byl), inneW = uporz(wp) !== uporz(st.wp.filter(w => w.aq === id));
+    const a = { ...structuredClone(b.dok), ...czeka[id], id, _wl: wl, _wlN: c.ja.wlN || 'właściciel', _wlM: c.mail, _rola: c.ja.edy.includes(id) ? 'edycja' : 'podglad' }, wp = b.wp, inne = uporz(a) !== uporz(byl), inneW = uporz(wp) !== uporz(st.wp.filter(w => w.aq === id));
     if (!inne && !inneW) return gotowe();
     st.zb = byl ? st.zb.map(q => (q.id === id ? a : q)) : [...st.zb, a]; st.wp = [...st.wp.filter(w => w.aq !== id), ...wp];
     if (st.nowy) { st.nowy = false; wybierz(id); }
     if (inne) { listaZb(); if (st.id === id) odswiezFormularze(); }
     gotowe(); if (!byl) oddajSzkic();
   };
+  c.poznany = poznany;
   c.stop = c.osoby.doc(konto.uid).onSnapshot(s => {
     if (!s.exists()) { if (s.metadata.fromCache) return; odlacz(wl); konto.dostepy.doc(wl).delete().catch(() => {}); info('Dostęp do wspólnych akwariów został zakończony.'); return gotowe(); }
     c.ja = s.data(); const moje = c.ja.akw || [];
@@ -424,7 +439,7 @@ function rRaport() {
   const celTxt = ([od, d], m) => (od === d ? (od ? `około ${f(od, m)}` : '0') : od ? `${f(od, m)}–${f(d, m)}` : `do ${f(d, m)}`);
   const stare = r.wiersze.filter(x => x.stary).map(x => nz(x)[0]), brak = r.wiersze.filter(x => x.v === null && ['nh4', 'no2', 'no3', 'ph', 'temp'].includes(x.k)).map(x => nz(x)[0]);
   const glowne = { alarm: ['Wymaga pilnej uwagi', 'Najpierw zajmij się punktami oznaczonymi „Pilne”.'], uwaga: ['Jest coś do poprawy', 'Nic pilnego. Szczegóły są w tabeli i w części „Na co uważać”.'], ok: ['Wszystko w normie', 'Zmierzone parametry nie wymagają działania.'], brak: ['Za mało pomiarów', 'Bez świeżych testów nie da się ocenić wody.'] }[r.stan];
-  $('#raport').innerHTML = `<h1>${esc(a.nazwa)}</h1><p class="maly2">${esc(nazwaLok(a))}. Raport z ${esc(new Date(t).toLocaleString('pl-PL', { dateStyle: 'long', timeStyle: 'short' }))}${a._wl ? `, udostępnia ${esc(a._wlN)}` : ''}</p>
+  $('#raport').innerHTML = `<h1>${esc(a.nazwa)}</h1><p class="maly2">${esc(nazwaLok(a))}. Raport z ${esc(new Date(t).toLocaleString('pl-PL', { dateStyle: 'long', timeStyle: 'short' }))}${a._wl ? `, właściciel: ${esc(wlasciciel(a))}` : ''}</p>
   <div class="stan-r ${r.stan}"><b>${glowne[0]}</b><span>${glowne[1]}${brak.length ? ` Brakuje pomiaru: ${brak.join(', ')}.` : ''}${stare.length ? ` Nieaktualne: ${stare.join(', ')}.` : ''}</span></div>
   <ul class="fakty"><li><b>${f(p.V, 0)} l</b>wody netto</li><li><b>${f(a.ile, 0)}</b>dyskowców</li><li><b>${esc(S.cele(a).p.nazwa)}</b>profil ryb</li><li><b>${f(k.g, 0)} g</b>pokarmu dziennie</li></ul>
   <h2>Parametry i cele</h2><div class="scroll"><table class="rap"><thead><tr><th>Parametr</th><th>Teraz</th><th>Cel</th><th>Ocena</th><th>Zmierzono</th></tr></thead><tbody>${r.wiersze.map(x => `<tr><th scope="row">${nz(x)[0]} <small>${nz(x)[1]}</small></th><td><b>${x.v === null ? '–' : f(x.v, nz(x)[2])}</b></td><td>${celTxt(x.cel, nz(x)[2] || 0)}</td><td class="${x.ocena ? OCENA[x.ocena][1] : 'info'}">${x.ocena ? OCENA[x.ocena][0] : 'brak pomiaru'}</td><td${x.stary ? ' class="uwaga"' : ''}>${x.t ? kiedy(x.t) : ''}</td></tr>`).join('')}</tbody></table></div>
@@ -629,7 +644,7 @@ function zPrzegladarki() { // akwaria założone przed zalogowaniem
 async function przenies() {
   const d = pam.get('dyskowce-dane'); if (!d || !konto) return;
   try {
-    for (const { id, ...a } of d.zb) if (!st.zb.some(q => q.id === id)) await kolZ.doc(id).set(a);
+    for (const { id, ...a } of dopasujLok(d.zb)) if (!st.zb.some(q => q.id === id)) await kolZ.doc(id).set(a);
     for (const { id, ...w } of d.wp) if (!st.wp.some(q => q.id === id)) await kolW.doc(id).set(w);
     localStorage.removeItem('dyskowce-dane'); $('#przenies').hidden = true; info('Akwaria są na Twoim koncie.');
   } catch (e) { blad(e); }

@@ -382,6 +382,14 @@ const Silnik = (() => {
     return { plan: tor(st => krok(p.s, st)), zwyczaj: zwyczaj ? tor(() => zwyczaj) : null };
   };
 
+  // Kiedy tor prognozy trafia w cel na stałe. stan: zostaje, wchodzi (za d dni), wychodzi (za d dni), nigdy
+  const dojscie = (tor, wCelu) => {
+    const poza = tor.filter(x => !wCelu(x));
+    if (!poza.length) return { stan: 'zostaje' };
+    if (!wCelu(tor.at(-1))) return wCelu(tor[0]) ? { stan: 'wychodzi', d: poza[0].d } : { stan: 'nigdy' };
+    return wCelu(tor[0]) ? { stan: 'zostaje' } : { stan: 'wchodzi', d: poza.at(-1).d + 1 };
+  };
+
   // ── Filtracja ─────────────────────────────────────────────
   const filtracja = z => {
     const f = z.filtry || [], V = litry(z) || 1;
@@ -489,6 +497,6 @@ const Silnik = (() => {
     return { plan: p, wiersze, ostrz, stan: jestOc('alarm') ? 'alarm' : !['nh4', 'no2', 'no3', 'ph'].every(mam) ? 'brak' : jestOc('uwaga') ? 'uwaga' : 'ok' };
   };
 
-  return { raport, GLONY, RODZAJE, OCENY, MOC, glony, bezGlonow, DZIEN, PROFILE, MINERALY, POKARMY, OSLONY, WYSTROJE, METODY, SKLADNIKI, KSZTALTY, POLA, HARMONOGRAM, jest, brutto, powierzchnia, litry, cele, obsada, gramy, bialko, karmienie, udzialNH3, poPodmianie, parowanieWzor, parowanie, przepis, ostatnie, przyrost, dojrzalosc, harmonogram, plan, prognoza, filtracja, ocena, ostrzezenia };
+  return { raport, GLONY, RODZAJE, OCENY, MOC, glony, bezGlonow, DZIEN, PROFILE, MINERALY, POKARMY, OSLONY, WYSTROJE, METODY, SKLADNIKI, KSZTALTY, POLA, HARMONOGRAM, jest, brutto, powierzchnia, litry, cele, obsada, gramy, bialko, karmienie, udzialNH3, poPodmianie, parowanieWzor, parowanie, przepis, ostatnie, przyrost, dojrzalosc, harmonogram, plan, prognoza, dojscie, filtracja, ocena, ostrzezenia };
 })();
 if (typeof module !== 'undefined') module.exports = Silnik;

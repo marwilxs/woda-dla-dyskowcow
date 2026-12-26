@@ -2,6 +2,11 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 2.4 (26 grudnia 2026)
+
+- czytelniejsza prognoza na ekranie Dziś: nad wykresem jest wniosek (za ile dni osiągniesz cel z planem, a za ile przy dotychczasowych podmianach), zakres docelowy jest podpisany, pod wykresem jest objaśnienie linii
+- wszystkie wykresy mają okrągłe liczby na osi
+
 ## 2.3.1 (26 grudnia 2026)
 
 - aplikacja działa pod adresem https://discuswater.pkmd.pl; stary adres przekierowuje na nowy

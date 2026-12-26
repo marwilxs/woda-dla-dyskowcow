@@ -269,16 +269,26 @@ function rysunek(a, p) {
 
 // ── Wykresy ─────────────────────────────────────────────────
 const wykresy = new Map(), roW = new ResizeObserver(l => l.forEach(e => wykresy.get(e.target)?.()));
-function wykres(svg, { serie, pasmo, linia, osX, m = 0 }) {
+// Okrągłe liczby na osi: krok 1, 2, 2,5 albo 5 razy potęga dziesięciu
+function podzialka(a, b, ile) {
+  const zgr = (b - a || Math.max(1, b * 0.2)) / ile, p = 10 ** Math.floor(Math.log10(zgr)), krok = p * [1, 2, 2.5, 5, 10].find(k => k * p >= zgr * 0.999), od = Math.max(0, Math.floor(a / krok + 1e-9)), do_ = Math.max(od + 1, Math.ceil(b / krok - 1e-9));
+  return { osY: Array.from({ length: do_ - od + 1 }, (_, i) => (od + i) * krok), miejsca: [0, 1, 2].find(m => Math.abs(krok * 10 ** m - Math.round(krok * 10 ** m)) < 1e-9) ?? 2 };
+}
+function wykres(svg, { serie, pasmo, linia, osX, xs: naOsi, jedn, m = 0 }) {
   const rys = () => {
     const W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
     const pk = serie.flatMap(s => s.p), xs = pk.map(p => p[0]), ys = pk.map(p => p[1]).concat(pasmo || [], linia ? [linia[0]] : []);
-    let a = Math.min(...ys), b = Math.max(...ys); const od = (b - a || Math.max(1, b * 0.2)) * 0.1; a = Math.max(0, a - od); b += od;
-    const x0 = Math.min(...xs), x1 = Math.max(...xs), L = 48, R = 12, T = 14, B = 26, X = v => (x1 === x0 ? (L + W - R) / 2 : L + ((v - x0) / (x1 - x0)) * (W - L - R)), Y = v => H - B - ((v - a) / (b - a)) * (H - B - T);
+    const { osY, miejsca } = podzialka(Math.min(...ys), Math.max(...ys), H > 200 ? 4 : 3), a = osY[0], b = osY.at(-1);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), L = 48, R = 12, T = jedn ? 30 : 14, B = 26, X = v => (x1 === x0 ? (L + W - R) / 2 : L + ((v - x0) / (x1 - x0)) * (W - L - R)), Y = v => H - B - ((v - a) / (b - a)) * (H - B - T);
+    // Podpis pasa tam, gdzie nie wchodzi na linię: przy lewej albo prawej krawędzi, w środku, u góry albo na dole pasa
+    const pas = pasmo && [Y(pasmo[1]), Y(pasmo[0])], luz = (y, lewo) => Math.min(...pk.filter(p => (lewo ? X(p[0]) < L + 125 : X(p[0]) > W - R - 125)).map(p => Math.abs(Y(p[1]) - y)), 99);
+    const podpis = pasmo && [(pas[0] + pas[1]) / 2, pas[0] + 13, pas[1] - 13].flatMap(y => [true, false].map(lewo => ({ y, lewo, luz: Math.min(24, luz(y, lewo)) }))).reduce((n, q) => (q.luz > n.luz ? q : n));
+    const os = naOsi || (x1 > x0 ? [x0, x1] : [x0]);
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    svg.innerHTML = (pasmo ? `<rect x="${L}" width="${W - L - R}" y="${Y(pasmo[1])}" height="${Math.max(2, Y(pasmo[0]) - Y(pasmo[1]))}" fill="var(--ok)" opacity=".16"/>` : '') + [a, (a + b) / 2, b].map(v => `<path d="M${L} ${Y(v)}H${W - R}" stroke="var(--linia)"/><text x="${L - 7}" y="${Y(v) + 4}" text-anchor="end">${f(v, b - a < 5 ? Math.max(m, 1) : 0)}</text>`).join('') + (linia ? `<path d="M${L} ${Y(linia[0])}H${W - R}" stroke="var(--akc)" stroke-dasharray="5 5"/><text x="${W - R}" y="${Y(linia[0]) - 6}" text-anchor="end">${esc(linia[1])}</text>` : '') +
+    svg.innerHTML = (pasmo ? `<rect x="${L}" width="${W - L - R}" y="${Y(pasmo[1])}" height="${Math.max(2, Y(pasmo[0]) - Y(pasmo[1]))}" fill="var(--ok)" opacity=".18"/>` : '') + (jedn ? `<text x="${L - 7}" y="13" text-anchor="end">${esc(jedn)}</text>` : '') + osY.map(v => `<path d="M${L} ${Y(v)}H${W - R}" stroke="var(--linia)"/><text x="${L - 7}" y="${Y(v) + 4}" text-anchor="end">${f(v, miejsca)}</text>`).join('') + (linia ? `<path d="M${L} ${Y(linia[0])}H${W - R}" stroke="var(--akc)" stroke-dasharray="5 5"/><text x="${W - R}" y="${Y(linia[0]) - 6}" text-anchor="end">${esc(linia[1])}</text>` : '') +
       serie.map(s => `<path d="M${s.p.map(p => `${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join('L')}" fill="none" stroke="${s.k}" stroke-width="3" stroke-linejoin="round" ${s.kr ? 'stroke-dasharray="3 6" stroke-linecap="round"' : ''}/>${s.kropki ? s.p.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4.5" fill="${s.k}"><title>${esc(dataKr(p[0]))}: ${f(p[1], m)}</title></circle>`).join('') : ''}`).join('') +
-      `<text x="${L}" y="${H - 6}">${esc(osX(x0))}</text>${x1 > x0 ? `<text x="${W - R}" y="${H - 6}" text-anchor="end">${esc(osX(x1))}</text>` : ''}`;
+      (pasmo ? `<text class="cel" x="${podpis.lewo ? L + 8 : W - R - 8}" y="${podpis.y + 5}" text-anchor="${podpis.lewo ? 'start' : 'end'}">${tl('cel')} ${f(pasmo[0], m)}–${f(pasmo[1], m)}</text>` : '') +
+      os.map((x, i) => `<text x="${X(x)}" y="${H - 6}" text-anchor="${os.length > 1 && !i ? 'start' : i && i === os.length - 1 ? 'end' : 'middle'}">${esc(osX(x))}</text>`).join('');
   };
   wykresy.set(svg, rys); roW.observe(svg); rys();
 }
@@ -452,6 +462,27 @@ function rRaport() {
 // ── Widok Dziś ──────────────────────────────────────────────
 const skladnikiTxt = w => w.skladniki.map(s => `${esc(s.co)}: ${f(s.ile, s.j === 'g' ? (s.ile < 10 ? 1 : 0) : 1)} ${s.j}`).join(', ');
 const co = n => (n === 1 ? tl('codziennie') : n === 3.5 ? tl('2 razy w tygodniu') : n === 7 ? tl('raz w tygodniu') : tl`co ${f(n)} dni`);
+// Prognoza: azotany, a bez testu NO₃ przewodność. Najpierw wniosek, potem wykres i objaśnienie linii.
+const zaDni = d => (d === 1 ? tl('jutro') : tl`za około ${d} dni`);
+const celPrognozy = (p, c) => (S.jest(p.C) ? { k: 'no3', jedn: 'mg/l', opis: tl`najwyżej ${f(p.limit, 0)} mg/l`, w: x => x.no3 <= p.limit * 1.03 } : { k: 'ec', jedn: 'µS/cm', opis: `${f(c.p.ec[0], 0)}–${f(c.p.ec[1], 0)} µS/cm`, w: x => x.ec >= c.p.ec[0] * 0.98 && x.ec <= c.p.ec[1] * 1.02 });
+function rPrognoza(a, p, zwy, c) {
+  const no3 = S.jest(p.C), naglowek = `<h2>${no3 ? tl('Prognoza: azotany w wodzie') : tl('Prognoza: przewodność wody')}</h2>`;
+  if (!no3 && !S.jest(p.EC)) return naglowek + tl('<p>Wpisz pomiar przewodności albo NO₃, a pokażę prognozę.</p>');
+  const cel = celPrognozy(p, c), q = S.prognoza(p, 90, zwy), zp = S.dojscie(q.plan, cel.w), zz = q.zwyczaj && S.dojscie(q.zwyczaj, cel.w);
+  const wniosek = no3 && p.g === null ? tl('Wykres pokazuje tylko, jak podmiany rozcieńczają azotany. Zrób drugi test NO₃ za 2–4 dni, a policzę też, jak szybko ich przybywa.') : [
+    { zostaje: tl('Jesteś w celu i z planem w nim zostaniesz.'), wchodzi: tl`Z planem osiągniesz cel ${zaDni(zp.d)}.`, wychodzi: tl`Jesteś w celu, ale mimo planu woda wyjdzie z niego ${zaDni(zp.d)}.`, nigdy: tl('Sam plan nie wystarczy, żeby osiągnąć cel w ciągu 3 miesięcy.') }[zp.stan],
+    zz && { zostaje: tl('Przy podmianach takich jak dotąd zostaniesz w celu.'), wchodzi: tl`Przy podmianach takich jak dotąd: ${zaDni(zz.d)}.`, wychodzi: tl`Przy podmianach takich jak dotąd wyjdziesz z niego ${zaDni(zz.d)}.`, nigdy: tl('Przy podmianach takich jak dotąd nie osiągniesz go nawet w 3 miesiące.') }[zz.stan]].filter(Boolean).join(' ');
+  const znak = (k, kr) => `<svg viewBox="0 0 30 12" aria-hidden="true"><path d="M2 6H28" stroke="${k}" stroke-width="3.5" stroke-linecap="round"${kr ? ' stroke-dasharray="3 6"' : ''}/></svg>`;
+  return naglowek + tl`<p>${no3 ? tl('Azotany powstają z pokarmu i odchodów. Im ich mniej, tym lepiej dla ryb.') : tl('Przewodność mówi, ile soli jest w wodzie. Cel zależy od rodzaju Twoich dyskowców.')}</p><p class="wniosek">${wniosek}</p>
+  <svg class="wykres" id="prog" role="img" aria-label="Prognoza na 21 dni"></svg>
+  <ul class="legenda"><li>${znak('var(--ok)')}<span><b>Z planem</b>, teraz ${p.l} l ${co(p.n)}</span></li>${zwy ? tl`<li>${znak('var(--akc)', 1)}<span><b>Tak jak dotąd</b>, ${f(a.zwyklaL, 0)} l ${co(a.zwyklaDni)}</span></li>` : ''}<li>${no3 ? '<svg viewBox="0 0 30 12" aria-hidden="true"><path d="M1 6H29" stroke="var(--akc)" stroke-width="1.5" stroke-dasharray="5 5"/></svg>' : '<svg viewBox="0 0 30 12" aria-hidden="true"><rect width="30" height="12" rx="2" fill="var(--ok)" opacity=".25"/></svg>'}<span><b>Cel</b>, ${cel.opis}</span></li></ul>
+  <p class="maly2">${tl('To obliczenie, a nie pomiar.')} ${no3 ? '' : tl`Zakłada, że nowa woda ma ${f(p.ECin, 0)} µS/cm. Gdy wpiszesz test NO₃, zobaczysz tu azotany.`}</p>`;
+}
+function rysujPrognoze(p, zwy, c) {
+  const sv = $('#prog'); if (!sv) return;
+  const { k, jedn } = celPrognozy(p, c), q = S.prognoza(p, 21, zwy), pk = l => l.map(x => [x.d, x[k]]);
+  wykres(sv, { serie: [q.zwyczaj && { p: pk(q.zwyczaj), k: 'var(--akc)', kr: 1 }, { p: pk(q.plan), k: 'var(--ok)' }].filter(Boolean), pasmo: k === 'ec' ? c.p.ec : null, linia: k === 'no3' ? [p.limit, tl`cel: najwyżej ${f(p.limit, 0)}`] : null, xs: [0, 7, 14, 21], jedn, osX: d => (d === 21 ? tl`za ${d} dni` : d || tl('dziś')) });
+}
 function rDzis() {
   rMiejsce();
   const a = z(), W = wp(), t = Date.now(), p = S.plan(a, W, t), pr = S.przepis(p.zw, p.l), c = S.cele(p.zef), par = S.parowanie(a, W), h = S.harmonogram(a, W, t), o = S.ostatnie(W), os = S.ostrzezenia(a, W, t), kar = S.karmienie(a), fi = S.filtracja(a), doj = S.dojrzalosc(W);
@@ -464,10 +495,9 @@ function rDzis() {
   $('#dzis2').innerHTML = tl`${os.length ? tl`<section class="band"><div><h2>Na co uważać</h2><ul class="ostrz">${os.map(x => `<li><span class="poz ${x.poz}">${POZ[x.poz]}</span><div><h3>${esc(x.tytul)}</h3><p>${esc(x.tresc)}</p></div></li>`).join('')}</ul></div></section>` : ''}
   ${rGlony(a, W, t)}
   <section class="band jasny"><div><h2>${pora.length ? tl`Do zmierzenia: ${pora.map(x => NAZWY[x.k][0]).join(', ')}` : tl('Pomiary są aktualne')}</h2><p>${h.czeste ? tl`Mierz częściej, bo ${h.niedojrzaly ? tl('jest niepotwierdzona dojrzałość filtra (7 dni z NH₄ i NO₂ równym 0)') : h.powod === tl('ryby z odłowu') ? tl('masz ryby z odłowu') : h.powod}.` : tl('Akwarium jest stabilne, więc wystarczy rzadszy harmonogram.')}</p><div class="pomiary">${h.lista.map(x => { const q = o[x.k], [n, j, m] = NAZWY[x.k], oc = q && S.ocena(x.k, q.v, p.zef); return `<button class="${x.pora ? 'pora' : ''}" data-a="mierz" data-k="${x.k}">${n}<b class="${oc === 'alarm' || oc === 'uwaga' ? oc : ''}">${q ? `${f(q.v, m)} <small style="display:inline">${j}</small>` : tl('brak')}</b><small>${x.pora ? (q ? tl`zmierz, ostatnio ${kiedy(q.t)}` : tl('zmierz')) : tl`następny ${kiedy(x.termin)}`}</small></button>`; }).join('')}</div></div></section>
-  <section class="band"><div class="dwa"><div><h2>${S.jest(p.C) ? tl('Azotany przez 3 tygodnie') : tl('Przewodność przez 3 tygodnie')}</h2>${S.jest(p.C) || S.jest(p.EC) ? tl`<p class="lek"><b style="color:var(--ok)">Linia ciągła</b>: z planem.${zwy ? tl` <b style="color:var(--akc)">Kropki</b>: jak dotąd, ${f(a.zwyklaL, 0)} l co ${f(a.zwyklaDni)} dni.` : ''}</p><svg class="wykres" id="prog" role="img" aria-label="Prognoza na 21 dni"></svg><p class="maly2">${S.jest(p.C) ? (p.g === null ? tl('Bez dwóch testów NO₃ nie znam tempa przyrostu, więc wykres pokazuje samo rozcieńczanie.') : tl('Tempo przyrostu z Twoich testów.')) : tl('Zakłada nową wodę o ') + f(p.ECin, 0) + tl(' µS/cm. Po teście NO₃ pokażę tu azotany.')}</p>` : tl('<p>Wpisz pomiar przewodności albo NO₃, a pokażę prognozę.</p>')}</div>
+  <section class="band"><div class="dwa"><div>${rPrognoza(a, p, zwy, c)}</div>
   <div><h2>Bilans</h2><dl><div><dt>Pokarm dziennie</dt><dd>${f(kar.g, 0)} g, w tym ${f(kar.b)} g białka</dd></div><div><dt>Azotany z pokarmu, teoretycznie</dt><dd>${f(kar.no3)} mg/l dziennie</dd></div><div><dt>Azotany według testów</dt><dd>${p.g !== null ? f(p.g) + tl(' mg/l dziennie') : tl('potrzebne 2 testy NO₃')}</dd></div><div><dt>Zużycie KH przez filtr</dt><dd>${f(0.09 * mkh)} °dKH dziennie</dd></div>${p.nh3 !== null ? tl`<div><dt>Toksyczny NH₃</dt><dd class="${p.nh3 >= 0.02 ? 'alarm' : ''}">${f(p.nh3, 4)} mg/l</dd></div>` : ''}<div><dt>Filtr biologiczny</dt><dd>${{ nieznany: tl('zmierz NH₄ i NO₂'), niedojrzaly: tl('nie nadąża'), potwierdzanie: tl`${f(doj.dni, 0)} z 7 dni na zero`, dojrzaly: tl('dojrzały') }[doj.stan]}</dd></div>${fi.przeplyw ? tl`<div><dt>Obrót wody</dt><dd>${f(fi.obrot)} × na godzinę</dd></div>` : ''}<div><dt>Parowanie</dt><dd>${f(par.l)} l dziennie${par.zrodlo === 'pomiar' ? '' : tl(' (szacunek)')}</dd></div>${serw}</dl></div></div></section>`;
-  const sv = $('#prog'); if (sv) { const k = S.jest(p.C) ? 'no3' : 'ec', q = S.prognoza(p, 21, zwy), pk = l => l.map(x => [x.d, x[k]]);
-    wykres(sv, { serie: [q.zwyczaj && { p: pk(q.zwyczaj), k: 'var(--akc)', kr: 1 }, { p: pk(q.plan), k: 'var(--ok)' }].filter(Boolean), pasmo: k === 'ec' ? c.p.ec : null, linia: k === 'no3' ? [p.limit, `${p.limit < p.limitRyb ? tl('cel') : tl('limit')} ${f(p.limit, 0)}`] : null, osX: d => (d ? tl`za ${d} dni` : tl('dziś')) }); }
+  rysujPrognoze(p, zwy, c);
 }
 
 // Pasek „Ogranicz glony” na stronie Dziś

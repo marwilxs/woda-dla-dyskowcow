@@ -2,6 +2,15 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 2.6 (27 grudnia 2026)
+
+- dane akwarium mają historię: pierwotne wartości zostają, a każda zmiana to nowy wpis z datą („Aktualizuj dane” w zakładce Akwarium, „Coś się zmieniło” na ekranie Dziś); pomyłkę można cofnąć
+- obliczenia biorą dla każdego dnia te dane, które wtedy obowiązywały: porcję pokarmu, litry, wodę do podmian
+- ryby: „Przybyło lub ubyło ryb”, a między pomiarami średnica rośnie szacunkowo
+- po wymianie filtra (30 dni) i po dodaniu ryb (14 dni) aplikacja prosi o częstsze testy; wymianę innego sprzętu można zapisać w historii
+- codziennie o 0:01 wartości są przeliczane na nowy dzień: rosną NH₃/NH₄, NO₂, NO₃ i przewodność, spada KH i pH; szacunki są podpisane „teraz około” i nie wyłączają ostrzeżeń z testów
+- tabela „Dzień po dniu” w Pomiarach: testy i wartości przeliczone z ostatnich 14 dni
+
 ## 2.5.2 (27 grudnia 2026)
 
 - pole „NH₄ (amon)” nazywa się teraz „NH₃/NH₄ (amoniak i amon)”, także w ostrzeżeniach, wykresach i raporcie; obliczenia i zapisane wyniki są bez zmian

@@ -8,6 +8,7 @@ Aplikacja w przeglądarce dla akwariów z dyskowcami: kalkulator podmian wody, d
 - przepis na wodę z RO: sól mineralna, kranówka, odpad z RO albo czyste związki
 - białko i azot liczone z rodzaju pokarmu
 - dolewka i parowanie, prognoza KH, toksyczny NH₃ z pH i temperatury
+- historia danych akwarium: wartości pierwotne i zmiany z datą, codzienne przeliczenie o 0:01
 - lista pomiarów do zrobienia i ostrzeżenia
 - lokalizacje i wspólne akwaria: zaproszenia kodem, edycja albo podgląd raportu
 - przełącznik „Ogranicz glony”: światło, fosforany, niższy cel azotanów i dziennik glonów
@@ -30,7 +31,7 @@ Bez logowania dane zapisują się tylko w danej przeglądarce. Po zalogowaniu ko
 
 | Ścieżka | Co zawiera |
 | --- | --- |
-| `akwaria/{właściciel}/zbiorniki` | akwaria; pola `lok` i `lokN` to lokalizacja, bez nich „Dom” |
+| `akwaria/{właściciel}/zbiorniki` | akwaria; pola `lok` i `lokN` to lokalizacja, bez nich „Dom”; `hist` to historia danych: `pierw` = wartości pierwotne, reszta to zmiany z datą |
 | `akwaria/{właściciel}/wpisy` | pomiary, podmiany i serwis; `aq` wskazuje akwarium, `kto` autora |
 | `akwaria/{właściciel}/osoby/{osoba}` | uprawnienia zaproszonej osoby: `lok` (role), `akw` (może oglądać), `edy` (może zapisywać) |
 | `akwaria/{osoba}/dostepy/{właściciel}` | czyje akwaria ta osoba widzi |

@@ -44,6 +44,26 @@ async function oproznij() {
   }
   pisze = false; if (Object.keys(czeka).length) oproznij();
 }
+// Pola czekające na zapis; „hist.<id>” to jeden wpis historii, żeby zmiany z dwóch telefonów się nie nadpisywały
+const naloz = (a, pola) => { const o = { ...a }; for (const [k, v] of Object.entries(pola || {})) if (k.startsWith('hist.')) o.hist = { ...o.hist, [k.slice(5)]: v }; else o[k] = v; return o; };
+const pierwotneZ = a => ({ t: a.utw || Date.now(), pierw: true, pola: Object.fromEntries(S.DANE.filter(k => a[k] !== undefined).map(k => [k, structuredClone(a[k])])) });
+// Zmiana danych akwarium: pierwotne wartości zostają, a nowe obowiązują od chwili t. auto = drobne ustawienia, kolejne w ciągu 10 minut to jeden wpis.
+function zmien(pola, { t = Date.now(), uw = '', auto = false } = {}) {
+  const a = z(), dane = Object.fromEntries(Object.entries(pola).filter(([k]) => S.DANE.includes(k)).map(([k, v]) => [k, v ?? null])), upd = { ...pola }, ja = konto?.uid;
+  if (Object.keys(dane).length || uw) {
+    if (!S.pierwotne(a)) upd['hist.pierw'] = pierwotneZ(a);
+    else { const h = S.polaNa(a, Infinity); for (const k of S.DANE) if (!(k in dane) && uporz(a[k] ?? null) !== uporz(h[k] ?? null)) dane[k] = a[k] ?? null; } // zmiana zrobiona w starszej wersji aplikacji
+    const ost = S.zmiany(a).at(-1), lacz = auto && ost?.auto && ost.kto === ja && t - ost.t < 6e5, id = lacz ? ost.id : nowyId();
+    upd['hist.' + id] = { t: lacz ? ost.t : t, pola: lacz ? { ...ost.pola, ...dane } : dane, ...(uw ? { uw } : {}), ...(auto ? { auto } : {}), ...(ja ? { kto: ja } : {}), ...(a._wl ? { ktoN: cudze.get(a._wl)?.ja?.nazwa || '' } : {}) };
+    const teraz = S.polaNa(naloz(a, upd), Infinity); for (const k of Object.keys(dane)) upd[k] = teraz[k] ?? null; // zmiana z wcześniejszą datą nie przykrywa późniejszej
+  }
+  st.zb = st.zb.map(q => (q.id === a.id ? naloz(q, upd) : q)); zapiszPola(a.id, upd);
+}
+function cofnijZmiane(id) {
+  const a = z(), w = a.hist?.[id]; if (!w || w.pierw) return; const upd = { ['hist.' + id]: { ...w, us: true } }, teraz = S.polaNa(naloz(a, upd), Infinity);
+  for (const k of Object.keys(w.pola)) upd[k] = teraz[k] ?? null;
+  st.zb = st.zb.map(q => (q.id === a.id ? naloz(q, upd) : q)); zapiszPola(a.id, upd); formularze(); rysuj(); info(tl('Zmiana cofnięta.'));
+}
 async function zapiszWpis(w) {
   const id = w.id || nowyId(), stary = st.wp.find(q => q.id === id), dane = { ...w }; delete dane.id;
   if (stary) for (const k of ['kto', 'ktoN']) if (stary[k]) dane[k] = stary[k]; // autor zostaje także po poprawce
@@ -80,7 +100,7 @@ async function dodaj(pola, lok) {
   if (st.zrodlo !== 'db') return void lokalnie();
   try { await kolZ.doc(id).set(n); } catch (e) { st.zb = st.zb.filter(a => a.id !== id); wybierz(st.zb[0]?.id ?? null); blad(e); }
 }
-const wybierz = id => { st.id = id; st.sam = false; st.edyt = null; pam.set('dyskowce-wybor', id); formularze(); rysuj(); };
+const wybierz = id => { if (id !== st.id) st.szk = null; st.id = id; st.sam = false; st.edyt = null; pam.set('dyskowce-wybor', id); formularze(); rysuj(); };
 
 // ── Nowe akwarium w trzech krokach ──────────────────────────
 // Szkic żyje w przeglądarce, a akwarium powstaje dopiero po ostatnim kroku. Pola zaczynają puste, żeby nikt nie wziął przykładu za swoje dane.
@@ -149,10 +169,11 @@ function rDalej(a, W, p, pr, kar, o) {
 
 // ── Formularze akwarium i wody (data-z = ścieżka pola) ─────
 const wez = (o, p) => p.split('.').reduce((a, k) => a?.[k], o);
-const pole = (p, l, dop = '', pod = '') => { const id = 'z-' + p.replace(/\./g, '-'); return `<label for="${id}">${l}${dop ? ` <small>${dop}</small>` : ''}<input id="${id}" data-z="${p}" inputmode="decimal" value="${esc(S.jest(wez(z(), p)) ? Jezyk.pole(wez(z(), p)) : '')}" placeholder="${esc(pod)}"></label>`; };
-const tekst = (p, l, typ = 'text') => `<label for="z-${p.replace(/\./g, '-')}">${l}<input id="z-${p.replace(/\./g, '-')}" data-z="${p}" data-t="t" type="${typ}" value="${esc(wez(z(), p))}" maxlength="200"></label>`;
-const wybor = (p, l, opcje) => `<label for="z-${p.replace(/\./g, '-')}">${l}<select id="z-${p.replace(/\./g, '-')}" data-z="${p}" data-t="t">${opcje.map(([v, n]) => `<option value="${v}"${(wez(z(), p) ?? '') === v ? tl(' selected') : ''}>${n}</option>`).join('')}</select></label>`;
-const ptak = (p, l) => `<label class="ptak"><input id="z-${p.replace(/\./g, '-')}" type="checkbox" data-z="${p}" data-t="b"${wez(z(), p) ? tl(' checked') : ''}>${l}</label>`;
+let zrF = null; // źródło pól: szkic otwartej części danych, a bez niego akwarium
+const pole = (p, l, dop = '', pod = '') => { const id = 'z-' + p.replace(/\./g, '-'); return `<label for="${id}">${l}${dop ? ` <small>${dop}</small>` : ''}<input id="${id}" data-z="${p}" inputmode="decimal" value="${esc(S.jest(wez(zrF || z(), p)) ? Jezyk.pole(wez(zrF || z(), p)) : '')}" placeholder="${esc(pod)}"></label>`; };
+const tekst = (p, l, typ = 'text') => `<label for="z-${p.replace(/\./g, '-')}">${l}<input id="z-${p.replace(/\./g, '-')}" data-z="${p}" data-t="t" type="${typ}" value="${esc(wez(zrF || z(), p))}" maxlength="200"></label>`;
+const wybor = (p, l, opcje) => `<label for="z-${p.replace(/\./g, '-')}">${l}<select id="z-${p.replace(/\./g, '-')}" data-z="${p}" data-t="t">${opcje.map(([v, n]) => `<option value="${v}"${(wez(zrF || z(), p) ?? '') === v ? tl(' selected') : ''}>${n}</option>`).join('')}</select></label>`;
+const ptak = (p, l) => `<label class="ptak"><input id="z-${p.replace(/\./g, '-')}" type="checkbox" data-z="${p}" data-t="b"${wez(zrF || z(), p) ? tl(' checked') : ''}>${l}</label>`;
 const pary = (o, n = x => x.nazwa) => Object.entries(o).map(([k, v]) => [k, n(v)]);
 
 function listaZb() {
@@ -165,16 +186,7 @@ function listaZb() {
 function formularze() {
   listaZb();
   const a = z(); if (!a || podglad()) return;
-  $('#fzb').innerHTML = tl`
-  <fieldset><legend>Zbiornik</legend><label for="z-model" style="max-width:560px;margin-bottom:14px">Model akwarium<select id="z-model" data-z="model" data-t="t">${opcjeAkw(a.model)}</select></label><div class="siatka">${tekst('nazwa', tl('Nazwa'))}${tekst('start', tl('Data założenia'), 'date')}${pole('dl', tl('Długość'), 'cm')}${pole('szer', tl('Szerokość'), 'cm')}${pole('wys', tl('Wysokość'), 'cm')}${wybor('ksztalt', tl('Kształt'), pary(S.KSZTALTY, x => x[0]))}${(a.ksztalt || 'prostokat') !== 'prostokat' ? pole('poj', tl('Pojemność brutto'), 'l', tl('oszacuję')) : ''}${pole('netto', tl('Woda netto'), 'l', tl('policzę sam'))}${wybor('wystroj', tl('Rodzaj'), pary(S.WYSTROJE, x => x[0]))}${tekst('podloze', tl('Podłoże (nazwa, grubość)'))}</div><div class="rzad" style="gap:4px 24px;margin-top:10px">${ptak('rosliny', tl('Rośliny'))}${ptak('drewno', tl('Korzenie lub drewno'))}${ptak('skaly', tl('Skały'))}</div><p class="maly2" id="netto-op"></p></fieldset>
-  <fieldset><legend>Ryby</legend><div class="siatka">${wybor('profil', tl('Jakie dyskowce'), pary(S.PROFILE))}${pole('ile', tl('Liczba dyskowców'))}${pole('dlRyb', tl('Średnica ryb'), 'cm')}</div><div style="margin-top:14px">${tekst('inne', tl('Pozostałe ryby'))}</div></fieldset>
-  <fieldset id="f-pokarm"><legend>Pokarm na jeden dzień</legend><p>Białko i azot policzę z rodzaju pokarmu.</p>${(a.pokarmy || []).map((p, i) => tl`<div class="wiersz">${wybor(`pokarmy.${i}.typ`, tl('Pokarm'), pary(S.POKARMY))}${p.typ === 'inny' ? pole(`pokarmy.${i}.proc`, tl('Białko'), '%') : ''}${wybor(`pokarmy.${i}.jak`, tl('Porcja'), [['g', tl('W gramach')], ['krazek', tl('Krążek')], ['kostka', tl('Kostka prostokątna')]])}${p.jak === 'kostka' ? pole(`pokarmy.${i}.dl`, tl('Długość'), 'cm') + pole(`pokarmy.${i}.szer`, tl('Szerokość'), 'cm') + pole(`pokarmy.${i}.h`, tl('Grubość'), 'cm') + pole(`pokarmy.${i}.szt`, tl('Sztuk dziennie')) : p.jak === 'krazek' ? pole(`pokarmy.${i}.d`, tl('Średnica'), 'cm') + pole(`pokarmy.${i}.h`, tl('Grubość'), 'cm') + pole(`pokarmy.${i}.szt`, tl('Sztuk dziennie')) : pole(`pokarmy.${i}.g`, tl('Gramów dziennie'))}<button class="maly" data-a="usun-el" data-l="pokarmy" data-i="${i}">Usuń</button></div>`).join('')}<button class="maly" data-a="dodaj-el" data-l="pokarmy">Dodaj pokarm</button><p id="karm-op"></p></fieldset>
-  <fieldset><legend>Filtracja i napowietrzanie</legend>${(a.filtry || []).map((p, i) => tl`<div class="wiersz">${wybor(`filtry.${i}.typ`, tl('Typ'), [['kubelek', tl('Kubełek')], ['sump', tl('Sump')], ['wew', tl('Wewnętrzny')], ['gabka', tl('Gąbkowy')], ['kaskada', tl('Kaskada')]])}${tekst(`filtry.${i}.nazwa`, tl('Model'))}${pole(`filtry.${i}.media`, tl('Wkłady'), 'l')}${pole(`filtry.${i}.przeplyw`, tl('Przepływ z pudełka'), 'l/h')}${pole(`filtry.${i}.zmierzony`, tl('Zmierzony'), 'l/h')}<button class="maly" data-a="usun-el" data-l="filtry" data-i="${i}">Usuń</button></div>`).join('')}<button class="maly" data-a="dodaj-el" data-l="filtry">Dodaj filtr</button><div class="rzad" style="gap:4px 24px;margin:12px 0">${ptak('prefiltr', tl('Prefiltr przed kubełkiem'))}${ptak('napow', tl('Kamień napowietrzający'))}${ptak('uv', tl('Lampa UV'))}</div><div class="siatka">${pole('gabkaDni', tl('Gąbka na wlocie co'), tl('dni'))}${pole('prefDni', tl('Prefiltr co'), tl('dni'))}${pole('kubDni', tl('Kubełek co'), tl('dni'))}</div><p id="filtr-op"></p></fieldset>
-  <fieldset id="f-glony"><legend>Światło i glony</legend>${ptak('glony.on', tl('<b>Ogranicz glony</b>'))}<p>${a.glony?.on ? tl`Włączone. Plan obniża cel NO₃ do ${S.GLONY.no3} mg/l i pilnuje PO₄, a zakładka Dziś podaje, co zrobić. Bezpieczeństwo ryb ma zawsze pierwszeństwo.` : tl('Włącz, jeśli bardzo zależy Ci na małej ilości glonów. Dostaniesz niższe cele i listę zadań. Możesz to w każdej chwili wyłączyć.')}</p><div class="siatka">${pole('glony.godz', tl('Światło'), tl('godzin dziennie'))}${wybor('glony.moc', tl('Siła światła'), Object.entries(S.MOC))}${a.glony?.on ? wybor('glony.po4', tl('Cel PO₄'), [['', '1 mg/l'], ['0.25', '0,25 mg/l']]) : ''}</div>${ptak('glony.slonce', tl('Na akwarium pada słońce z okna'))}</fieldset>
-  <fieldset><legend>Pokrywa i pokój</legend><div class="siatka">${wybor('oslona', tl('Pokrywa'), pary(S.OSLONY, x => x[0]))}${pole('pokojT', tl('Temperatura w pokoju'), '°C')}${pole('pokojRH', tl('Wilgotność w pokoju'), '%')}</div></fieldset>
-  <fieldset><legend>Dotychczasowe podmiany</legend><p>Posłużą do porównania z planem.</p><div class="siatka">${pole('zwyklaL', tl('Ile'), 'l')}${pole('zwyklaDni', tl('Co ile'), tl('dni'))}</div></fieldset>
-  ${st.zrodlo === 'db' || window.claude ? '' : tl`<fieldset><legend>Kopia zapasowa</legend><p>${chmura ? tl('Dane są tylko w tej przeglądarce. Zaloguj się, żeby mieć je na każdym urządzeniu, albo zapisz') : tl('Dane są tylko w tej przeglądarce. Zapisz')} plik, żeby ich nie stracić albo przenieść je na inne urządzenie. Wczytanie dodaje akwaria z pliku, a te same wpisy zastępuje.</p><div class="rzad"><button data-a="kopia">Zapisz do pliku</button><button data-a="wczytaj">Wczytaj z pliku</button><input id="plik" type="file" accept="application/json,.json" aria-label="Plik z kopią" hidden></div></fieldset>`}
-  ${a._wl ? '' : tl('<button data-a="usun-zb" class="maly">Usuń to akwarium</button>')}`;
+  rFzb();
   const ileL = $('#ile-l')?.value || '', M = a.mineral, m = a.metoda, zr = m === 'odpad' ? 'odpad' : 'kran', c = S.cele(a).p.start;
   $('#przepis-we').innerHTML = tl`<h2>Przygotuj wodę</h2><div class="siatka" style="margin-top:18px"><label for="ile-l">Ile wody <small>l</small><input id="ile-l" inputmode="decimal" placeholder="z planu" value="${esc(ileL)}"></label>${wybor('metoda', tl('Z czego'), Object.entries(S.METODY))}${m === 'sol' ? wybor('mineral', tl('Sól mineralna'), [['', tl('Wybierz produkt')], ...pary(S.MINERALY)]) : ''}${m === 'sol' && M && !S.MINERALY[M]?.k ? pole('mk', tl('µS/cm na 1 g/l')) : ''}${m === 'sol' && M === 'inny' ? pole('mgh', tl('GH na 1 g/l')) + pole('mkh', tl('KH na 1 g/l')) : ''}${m === 'zwiazki' ? wybor('cacl2', tl('Chlorek wapnia'), [['', tl('Dwuwodny (·2H₂O)')], ['bezwodny', tl('Bezwodny')]]) : ''}</div>${m === 'dom' ? domWe(a) : tl('<p style="margin-top:18px"><button data-a="dom">Sprawdź, czy zrobisz wodę z tego, co masz w domu</button></p>')}`;
   $('#fwoda').innerHTML = tl`<div class="dwa"><fieldset style="margin:0"><legend>Woda, którą masz</legend><div class="siatka">${pole('roEC', tl('Przewodność RO'), 'µS/cm')}${m === 'dom' && a.zapasy?.kran ? '' : pole(zr + 'EC', `${zr === 'kran' ? tl('Kranówka') : tl('Odpad z RO')}`, 'µS/cm') + pole(zr + 'GH', 'GH') + pole(zr + 'KH', 'KH')}${pole(zr + 'NO3', m === 'dom' ? tl('NO₃ kranówki') : 'NO₃', 'mg/l')}${a.glony?.on || S.jest(a[zr + 'PO4']) ? pole(zr + 'PO4', m === 'dom' ? tl('PO₄ kranówki') : 'PO₄', 'mg/l') : ''}${pole('miernik', tl('Mnożnik ppm miernika'), '', '0,5')}</div>${ptak('chloramina', tl('W kranówce jest chloramina'))}
@@ -182,6 +194,87 @@ function formularze() {
   <details class="pomoc"><summary>Co to jest chloramina i jak ją sprawdzić?</summary><div><p>To związek chloru z amoniakiem, którym część wodociągów dezynfekuje wodę. Przechodzi przez skrzela do krwi i utrudnia przenoszenie tlenu, więc ryby mogą się dusić. Odstanie wody jej skutecznie nie usuwa.</p><p><b>Jak sprawdzić:</b> zapytaj swoje wodociągi albo zbadaj kranówkę testem na chlor wolny i całkowity. Wyraźnie wyższy całkowity wskazuje na chloraminę.</p><p><b>Kiedy zaznaczyć:</b> gdy ją masz i dolewasz kranówki. Użyj wtedy uzdatniacza, który usuwa chloraminę i wiąże amoniak. Przy samym RO pole pomiń, ale regularnie wymieniaj wkład węglowy, bo to on ją zatrzymuje.</p></div></details></fieldset>
   <fieldset style="margin:0"><legend>Cele dla nowej wody</legend><p>Puste pole oznacza wartość z profilu „${S.cele(a).p.nazwa}”.</p><div class="siatka">${pole('cele.ec', tl('Przewodność'), 'µS/cm', f(c.ec, 0))}${pole('cele.gh', 'GH', '', f(c.gh))}${pole('cele.kh', 'KH', '', f(c.kh))}${pole('cele.no3', tl('Limit NO₃'), 'mg/l', f(S.cele(a).p.no3, 0))}${pole('cele.temp', tl('Temperatura'), '°C', '28,5')}</div>${S.cele(a).no3 < S.cele(a).no3Ryb ? tl`<p>„Ogranicz glony” jest włączone, więc plan celuje w NO₃ do ${f(S.cele(a).no3, 0)} mg/l.</p>` : ''}</fieldset></div>`;
   if (!st.edyt) { formPomiar(); if (szkic && !szkic.edyt) oddajSzkic(); } // zmiana domownika nie kasuje wpisywanego pomiaru
+}
+// ── Dane akwarium: podgląd, zmiany z datą i historia ────────
+const FILTRY = { kubelek: tl('Kubełek'), sump: tl('Sump'), wew: tl('Wewnętrzny'), gabka: tl('Gąbkowy'), kaskada: tl('Kaskada') };
+const zJ = (j, m = 1) => v => (S.jest(v) ? `${f(v, m)}${j ? ' ' + j : ''}` : ''), zListy = (l, n = x => x.nazwa) => v => (l[v] ? n(l[v]) : ''), tn = v => (v ? tl('tak') : tl('nie'));
+const nazwaPok = p => S.POKARMY[p.typ]?.nazwa || '', porcja = p => (p.jak === 'krazek' ? tl`krążek ${f(p.d)} × ${f(p.h)} cm, sztuk: ${f(p.szt, 2)}` : p.jak === 'kostka' ? tl`kostka ${f(p.dl)} × ${f(p.szer)} × ${f(p.h)} cm, sztuk: ${f(p.szt, 2)}` : '');
+const opisPok = l => (l || []).map(p => `${nazwaPok(p)}: ${f(S.gramy(p))} g${porcja(p) ? ` (${porcja(p)})` : ''}`).join('; ');
+const LICZBY_F = { media: [tl('Wkłady'), 'l'], przeplyw: [tl('Przepływ z pudełka'), 'l/h'], zmierzony: [tl('Zmierzony przepływ'), 'l/h'] }, nazwaF = x => `${FILTRY[x.typ] || ''}${x.nazwa ? ' ' + x.nazwa : ''}`;
+const opisF = l => (l || []).map(x => nazwaF(x) + Object.entries(LICZBY_F).filter(([k]) => S.jest(x[k])).map(([k, [n, j]]) => `, ${n.toLowerCase()} ${f(x[k])} ${j}`).join('')).join('; ');
+const zlozone = (o, l) => Object.entries(l).filter(([k]) => o?.[k] !== undefined && o[k] !== null && o[k] !== '' && o[k] !== false).map(([k, [n, w]]) => (o[k] === true ? n : `${n} ${w(o[k])}`)).join(', ');
+const CELE = { ec: [tl('Przewodność'), zJ('µS/cm', 0)], gh: ['GH', zJ('')], kh: ['KH', zJ('')], no3: [tl('Limit NO₃'), zJ('mg/l', 0)], temp: [tl('Temperatura'), zJ('°C')] };
+const SWIATLO = { on: [tl('Ogranicz glony'), tn], godz: [tl('Światło, godzin dziennie:'), zJ('')], moc: [tl('Siła światła:'), zListy(S.MOC, x => x)], po4: [tl('Cel PO₄'), v => `${f(Number(v), 2)} mg/l`], slonce: [tl('Słońce z okna'), tn] };
+// Nazwa i zapis każdej wartości, używane w podglądzie, historii i raporcie
+const OPIS = {
+  start: [tl('Data założenia'), v => (v ? new Date(v + 'T12:00').toLocaleDateString(Jezyk.lokale) : '')], model: [tl('Model akwarium'), v => Akwaria.znajdz(v)?.nazwa || ''], ksztalt: [tl('Kształt'), zListy(S.KSZTALTY, x => x[0])],
+  dl: [tl('Długość'), zJ('cm')], szer: [tl('Szerokość'), zJ('cm')], wys: [tl('Wysokość'), zJ('cm')], poj: [tl('Pojemność brutto'), zJ('l')], netto: [tl('Woda netto'), zJ('l')], wystroj: [tl('Rodzaj'), zListy(S.WYSTROJE, x => x[0])], podloze: [tl('Podłoże (nazwa, grubość)'), v => v || ''],
+  rosliny: [tl('Rośliny'), tn], drewno: [tl('Korzenie lub drewno'), tn], skaly: [tl('Skały'), tn], profil: [tl('Jakie dyskowce'), zListy(S.PROFILE)], ile: [tl('Liczba dyskowców'), zJ('', 0)], dlRyb: [tl('Średnica ryb'), zJ('cm')], inne: [tl('Pozostałe ryby'), v => v || ''],
+  pokarmy: [tl('Pokarm na jeden dzień'), opisPok], filtry: [tl('Filtry'), opisF], prefiltr: [tl('Prefiltr przed kubełkiem'), tn], napow: [tl('Kamień napowietrzający'), tn], uv: [tl('Lampa UV'), tn], gabkaDni: [tl('Gąbka na wlocie co'), zJ(tl('dni'))], prefDni: [tl('Prefiltr co'), zJ(tl('dni'))], kubDni: [tl('Kubełek co'), zJ(tl('dni'))],
+  glony: [tl('Światło i glony'), v => zlozone(v, SWIATLO)], oslona: [tl('Pokrywa'), zListy(S.OSLONY, x => x[0])], pokojT: [tl('Temperatura w pokoju'), zJ('°C')], pokojRH: [tl('Wilgotność w pokoju'), zJ('%')], zwyklaL: [tl('Dotychczasowa podmiana'), zJ('l')], zwyklaDni: [tl('Podmiana co ile'), zJ(tl('dni'))],
+  metoda: [tl('Woda do podmian'), zListy(S.METODY, x => x)], mineral: [tl('Sól mineralna'), zListy(S.MINERALY)], mk: [tl('µS/cm na 1 g/l'), zJ('')], mgh: [tl('GH na 1 g/l'), zJ('')], mkh: [tl('KH na 1 g/l'), zJ('')], cacl2: [tl('Chlorek wapnia'), v => (v ? tl('Bezwodny') : tl('Dwuwodny (·2H₂O)'))], roEC: [tl('Przewodność RO'), zJ('µS/cm')],
+  ...Object.fromEntries([['kran', tl('Kranówka')], ['odpad', tl('Odpad z RO')]].flatMap(([k, n]) => [['EC', 'µS/cm', 'µS/cm'], ['GH', 'GH', ''], ['KH', 'KH', ''], ['NO3', 'NO₃', 'mg/l'], ['PO4', 'PO₄', 'mg/l']].map(([q, o, j]) => [k + q, [`${n}, ${o === j ? tl('Przewodność').toLowerCase() : o}`, zJ(j, 2)]]))),
+  chloramina: [tl('W kranówce jest chloramina'), tn], cele: [tl('Cele dla nowej wody'), v => zlozone(v, CELE)],
+};
+const war = (k, v) => OPIS[k][1](v) || tl('brak');
+// Jedna zmiana słowami: co było i co jest
+function opisDanej(k, byl, jest) {
+  if (k === 'filtry' && byl?.length && byl.length === jest?.length && byl.every((x, i) => nazwaF(x) === nazwaF(jest[i]))) {
+    const l = jest.flatMap((x, i) => Object.entries(LICZBY_F).filter(([q]) => (x[q] ?? null) !== (byl[i][q] ?? null)).map(([q, [n, j]]) => `${n}${jest.length > 1 ? ` (${nazwaF(x)})` : ''}: ${zJ('')(byl[i][q]) || tl('brak')} → ${zJ(j)(x[q]) || tl('brak')}`)); return l.join(' · ');
+  }
+  if (k === 'pokarmy' && byl?.length && byl.length === jest?.length && byl.every((x, i) => x.typ === jest[i].typ)) { const g = l => f(l.reduce((s, x) => s + S.gramy(x), 0)); if (g(byl) !== g(jest)) return tl`Pokarm dziennie: ${g(byl)} → ${g(jest)} g`; }
+  return war(k, byl) === war(k, jest) ? '' : `${OPIS[k][0]}: ${war(k, byl)} → ${war(k, jest)}`;
+}
+function opisZmiany(a, w) {
+  const l = S.zmiany(a), przed = { ...S.pierwotne(a)?.pola }; for (const q of l) { if (q.id === w.id) break; Object.assign(przed, q.pola); }
+  return S.DANE.filter(k => k in w.pola).map(k => opisDanej(k, przed[k], w.pola[k])).filter(Boolean).join(' · ');
+}
+const zmianyWpisy = a => S.zmiany(a).map(w => ({ ...w, typ: 'zmiana', aq: a.id }));
+
+const SEKCJE = [
+  ['zbiornik', tl('Zbiornik'), ['start', 'model', 'dl', 'szer', 'wys', 'ksztalt', 'poj', 'netto', 'wystroj', 'podloze', 'rosliny', 'drewno', 'skaly'], a => tl`<label for="z-model" style="max-width:560px;margin-bottom:14px">Model akwarium<select id="z-model" data-z="model" data-t="t">${opcjeAkw(a.model)}</select></label><div class="siatka">${tekst('start', tl('Data założenia'), 'date')}${pole('dl', tl('Długość'), 'cm')}${pole('szer', tl('Szerokość'), 'cm')}${pole('wys', tl('Wysokość'), 'cm')}${wybor('ksztalt', tl('Kształt'), pary(S.KSZTALTY, x => x[0]))}${(a.ksztalt || 'prostokat') !== 'prostokat' ? pole('poj', tl('Pojemność brutto'), 'l', tl('oszacuję')) : ''}${pole('netto', tl('Woda netto'), 'l', tl('policzę sam'))}${wybor('wystroj', tl('Rodzaj'), pary(S.WYSTROJE, x => x[0]))}${tekst('podloze', tl('Podłoże (nazwa, grubość)'))}</div><div class="rzad" style="gap:4px 24px;margin-top:10px">${ptak('rosliny', tl('Rośliny'))}${ptak('drewno', tl('Korzenie lub drewno'))}${ptak('skaly', tl('Skały'))}</div>`, 'netto-op'],
+  ['ryby', tl('Ryby'), ['profil', 'ile', 'dlRyb', 'inne'], a => tl`<div class="siatka">${wybor('profil', tl('Jakie dyskowce'), pary(S.PROFILE))}${pole('ile', tl('Liczba dyskowców'))}${pole('dlRyb', tl('Średnica ryb'), 'cm')}</div><div style="margin-top:14px">${tekst('inne', tl('Pozostałe ryby'))}</div>`],
+  ['pokarm', tl('Pokarm na jeden dzień'), ['pokarmy'], a => tl`<p>Białko i azot policzę z rodzaju pokarmu.</p>${(a.pokarmy || []).map((p, i) => tl`<div class="wiersz">${wybor(`pokarmy.${i}.typ`, tl('Pokarm'), pary(S.POKARMY))}${p.typ === 'inny' ? pole(`pokarmy.${i}.proc`, tl('Białko'), '%') : ''}${wybor(`pokarmy.${i}.jak`, tl('Porcja'), [['g', tl('W gramach')], ['krazek', tl('Krążek')], ['kostka', tl('Kostka prostokątna')]])}${p.jak === 'kostka' ? pole(`pokarmy.${i}.dl`, tl('Długość'), 'cm') + pole(`pokarmy.${i}.szer`, tl('Szerokość'), 'cm') + pole(`pokarmy.${i}.h`, tl('Grubość'), 'cm') + pole(`pokarmy.${i}.szt`, tl('Sztuk dziennie')) : p.jak === 'krazek' ? pole(`pokarmy.${i}.d`, tl('Średnica'), 'cm') + pole(`pokarmy.${i}.h`, tl('Grubość'), 'cm') + pole(`pokarmy.${i}.szt`, tl('Sztuk dziennie')) : pole(`pokarmy.${i}.g`, tl('Gramów dziennie'))}<button class="maly" data-a="usun-el" data-l="pokarmy" data-i="${i}">Usuń</button></div>`).join('')}<button class="maly" data-a="dodaj-el" data-l="pokarmy">Dodaj pokarm</button>`, 'karm-op'],
+  ['filtr', tl('Filtracja i napowietrzanie'), ['filtry', 'prefiltr', 'napow', 'uv', 'gabkaDni', 'prefDni', 'kubDni'], a => tl`${(a.filtry || []).map((p, i) => tl`<div class="wiersz">${wybor(`filtry.${i}.typ`, tl('Typ'), [['kubelek', tl('Kubełek')], ['sump', tl('Sump')], ['wew', tl('Wewnętrzny')], ['gabka', tl('Gąbkowy')], ['kaskada', tl('Kaskada')]])}${tekst(`filtry.${i}.nazwa`, tl('Model'))}${pole(`filtry.${i}.media`, tl('Wkłady'), 'l')}${pole(`filtry.${i}.przeplyw`, tl('Przepływ z pudełka'), 'l/h')}${pole(`filtry.${i}.zmierzony`, tl('Zmierzony'), 'l/h')}<button class="maly" data-a="usun-el" data-l="filtry" data-i="${i}">Usuń</button></div>`).join('')}<button class="maly" data-a="dodaj-el" data-l="filtry">Dodaj filtr</button><div class="rzad" style="gap:4px 24px;margin:12px 0">${ptak('prefiltr', tl('Prefiltr przed kubełkiem'))}${ptak('napow', tl('Kamień napowietrzający'))}${ptak('uv', tl('Lampa UV'))}</div><div class="siatka">${pole('gabkaDni', tl('Gąbka na wlocie co'), tl('dni'))}${pole('prefDni', tl('Prefiltr co'), tl('dni'))}${pole('kubDni', tl('Kubełek co'), tl('dni'))}</div>`, 'filtr-op'],
+  ['glony', tl('Światło i glony'), ['glony'], a => tl`${ptak('glony.on', tl('<b>Ogranicz glony</b>'))}<p>${a.glony?.on ? tl`Włączone. Plan obniża cel NO₃ do ${S.GLONY.no3} mg/l i pilnuje PO₄, a zakładka Dziś podaje, co zrobić. Bezpieczeństwo ryb ma zawsze pierwszeństwo.` : tl('Włącz, jeśli bardzo zależy Ci na małej ilości glonów. Dostaniesz niższe cele i listę zadań. Możesz to w każdej chwili wyłączyć.')}</p><div class="siatka">${pole('glony.godz', tl('Światło'), tl('godzin dziennie'))}${wybor('glony.moc', tl('Siła światła'), Object.entries(S.MOC))}${a.glony?.on ? wybor('glony.po4', tl('Cel PO₄'), [['', '1 mg/l'], ['0.25', '0,25 mg/l']]) : ''}</div>${ptak('glony.slonce', tl('Na akwarium pada słońce z okna'))}`],
+  ['pokrywa', tl('Pokrywa i pokój'), ['oslona', 'pokojT', 'pokojRH'], a => tl`<div class="siatka">${wybor('oslona', tl('Pokrywa'), pary(S.OSLONY, x => x[0]))}${pole('pokojT', tl('Temperatura w pokoju'), '°C')}${pole('pokojRH', tl('Wilgotność w pokoju'), '%')}</div>`],
+  ['podmiany', tl('Dotychczasowe podmiany'), ['zwyklaL', 'zwyklaDni'], a => tl`<p>Posłużą do porównania z planem.</p><div class="siatka">${pole('zwyklaL', tl('Ile'), 'l')}${pole('zwyklaDni', tl('Co ile'), tl('dni'))}</div>`],
+];
+const szkicA = () => (st.szk?.aq === st.id ? st.szk.a : null);
+function rFzb() {
+  const b = z(), pierw = S.pierwotne(b)?.pola, sz = szkicA();
+  const wiersz = k => { const v = OPIS[k][1](b[k]), p = pierw ? OPIS[k][1](pierw[k]) : v; if (!v && !p) return ''; const dop = [p !== v && tl`na początku: ${esc(p || tl('brak'))}`, k === 'dlRyb' && S.srednica(b, Date.now()) - b.dlRyb >= 0.3 && tl`dziś szacuję około ${f(S.srednica(b, Date.now()))} cm, bo ryby rosną`].filter(Boolean); return `<div><dt>${OPIS[k][0]}</dt><dd>${esc(v || tl('brak'))}${dop.map(x => `<small>${x}</small>`).join('')}</dd></div>`; };
+  $('#fzb').innerHTML = tl`<div class="rzad" style="margin-bottom:28px"><button class="g" data-a="ryby">Przybyło lub ubyło ryb</button><button data-a="sprzet">Wymiana innego sprzętu</button></div>${SEKCJE.map(([id, n, klucze, form, op]) => {
+    const otw = sz && st.szk.s === id, opis = op ? `<p class="maly2" id="${op}"></p>` : '';
+    if (!otw) return tl`<fieldset id="f-${id}"><legend>${n}</legend>${klucze.map(wiersz).join('') ? `<dl class="dane">${klucze.map(wiersz).join('')}</dl>` : tl('<p>Nie podano.</p>')}${opis}<button data-a="akt" data-s="${id}" aria-label="Aktualizuj dane: ${n}">Aktualizuj dane</button></fieldset>`;
+    zrF = sz; const tresc = form(sz); zrF = null;
+    return tl`<fieldset id="f-${id}" class="otw"><legend>${n}</legend>${tresc}${opis}<div class="siatka" style="margin-top:20px"><label for="akt-t">Od kiedy <small>puste = teraz</small><input id="akt-t" type="datetime-local" max="${lokalna(Date.now())}" value="${esc(st.szk.t || '')}"></label><label for="akt-uw" style="grid-column:span 2">Uwagi<input id="akt-uw" maxlength="300" value="${esc(st.szk.uw || '')}"></label></div><p class="maly2">Poprzednie wartości zostaną w historii i dalej liczą się dla wcześniejszych dni.</p><div class="rzad"><button class="g" data-a="akt-ok">Zapisz jako nowe dane</button><button data-a="akt-nie">Anuluj</button></div></fieldset>`;
+  }).join('')}
+  <fieldset id="f-historia"><legend>Historia zmian</legend><ul class="hist">${zmianyWpisy(b).reverse().map(wierszWpisu).join('')}<li><span class="maly2">${esc(dataKr(S.pierwotne(b)?.t || b.utw || Date.now()))}</span><span>${tl('Dane pierwotne, zostają bez zmian.')}</span></li></ul>${pierw ? tl`<details class="pomoc"><summary>Pokaż dane pierwotne</summary><div><dl class="dane">${S.DANE.filter(k => OPIS[k][1](pierw[k])).map(k => `<div><dt>${OPIS[k][0]}</dt><dd>${esc(OPIS[k][1](pierw[k]))}</dd></div>`).join('')}</dl></div></details>` : ''}</fieldset>
+  ${st.zrodlo === 'db' || window.claude ? '' : tl`<fieldset><legend>Kopia zapasowa</legend><p>${chmura ? tl('Dane są tylko w tej przeglądarce. Zaloguj się, żeby mieć je na każdym urządzeniu, albo zapisz') : tl('Dane są tylko w tej przeglądarce. Zapisz')} plik, żeby ich nie stracić albo przenieść je na inne urządzenie. Wczytanie dodaje akwaria z pliku, a te same wpisy zastępuje.</p><div class="rzad"><button data-a="kopia">Zapisz do pliku</button><button data-a="wczytaj">Wczytaj z pliku</button><input id="plik" type="file" accept="application/json,.json" aria-label="Plik z kopią" hidden></div></fieldset>`}
+  ${b._wl ? '' : tl('<button data-a="usun-zb" class="maly">Usuń to akwarium</button>')}`;
+}
+function edytujSekcje(id) {
+  if (st.szk?.aq === st.id && st.szk.s !== id && Object.keys(roznice()).length) { info(tl('Najpierw zapisz albo anuluj zmiany w otwartej części.')); id = st.szk.s; } else if (st.szk?.s !== id || st.szk.aq !== st.id) st.szk = { aq: st.id, s: id, a: structuredClone(z()), byl: structuredClone(z()) };
+  rFzb(); rysuj(); $('#f-' + id).scrollIntoView(); $(`#f-${id} :is(input,select)`)?.focus({ preventScroll: true });
+}
+const roznice = () => Object.fromEntries(S.DANE.filter(k => uporz(st.szk.a[k] ?? null) !== uporz(st.szk.byl[k] ?? null)).map(k => [k, st.szk.a[k] ?? null]));
+// Data zmiany: puste pole = teraz, przyszłość odpada, bo wartości mają być zmierzone
+function chwila(v) { const t = v ? new Date(v).getTime() : Date.now(); if (t <= Date.now() + 6e4) return Math.min(t, Date.now()); info(tl('Data nie może być z przyszłości.')); return null; }
+function zapiszSekcje() {
+  const t = chwila($('#akt-t').value), uw = $('#akt-uw').value.trim(), pola = roznice(), id = st.szk.s; if (t === null) return $('#akt-t').focus();
+  if (!Object.keys(pola).length && !uw) return info(tl('Nic się nie zmieniło. Popraw wartość albo dodaj uwagę.'));
+  st.szk = null; zmien(pola, { t, uw }); formularze(); rysuj(); $('#f-' + id).scrollIntoView(); info(tl('Zapisane z datą. Plan przeliczony.'));
+}
+const poleKiedy = () => tl`<label for="d-t">Kiedy <small>puste = teraz</small><input id="d-t" name="t" type="datetime-local" max="${lokalna(Date.now())}"></label><label for="d-uw">Uwagi<input id="d-uw" name="uw" maxlength="300"></label>`;
+function oknoRyby() {
+  oknoHtml('ryby', tl('Przybyło lub ubyło ryb'), tl`<p style="margin:0">Teraz w danych: ${f(z().ile ?? 0, 0)} dyskowców.</p><label for="d-co">Co się stało<select id="d-co" name="co"><option value="plus">Przybyło</option><option value="minus">Ubyło</option></select></label><label for="d-ile">Ile dyskowców<input id="d-ile" name="ile" inputmode="numeric"></label><label for="d-sr">Średnica wszystkich ryb po zmianie <small>cm, w przybliżeniu, puste = bez zmian</small><input id="d-sr" name="sr" inputmode="decimal"></label>${poleKiedy()}<p class="maly2" style="margin:0">Jeśli zmienia się też porcja pokarmu, zaktualizuj ją osobno.</p>`, tl('Zapisz')); $('#d-ile').focus();
+}
+function oknoSprzet() {
+  oknoHtml('sprzet', tl('Wymiana innego sprzętu'), tl`<p style="margin:0">Na przykład grzałka, lampa albo pompka. Filtr, pokrywę i światło zmieniaj w ich częściach, bo wpływają na obliczenia.</p>${poleKiedy()}`, tl('Zapisz')); $('#d-uw').focus();
+}
+function oknoZmiany() {
+  oknoHtml('gotowe', tl('Co się zmieniło?'), `<div class="wyborZm">${[['akt', 'pokarm', tl('Pokarm')], ['ryby', '', tl('Przybyło lub ubyło ryb')], ['akt', 'ryby', tl('Ryby urosły')], ['akt', 'filtr', tl('Filtr albo jego przepływ')], ['akt', 'pokrywa', tl('Pokrywa i pokój')], ['akt', 'glony', tl('Światło')], ['sprzet', '', tl('Inny sprzęt')]].map(([a, s, n]) => `<button type="button" data-a="${a}" data-s="${s}">${n}</button>`).join('')}</div>`);
 }
 // Zmiana z innego urządzenia: formularz, w którym ktoś właśnie pisze, odświeży się po wyjściu z pola
 const wFormularzu = e => !!e?.closest?.('#fzb,#fwoda,#przepis-we,#fpom');
@@ -229,22 +322,25 @@ document.addEventListener('change', e => {
   if (!p || !z() || podglad()) return;
   const v = el.dataset.t === 'b' ? el.checked : el.dataset.t === 't' ? el.value : liczba(el.value);
   if (!el.dataset.t && v === null && el.value.trim()) { info(tl('Wpisz liczbę, na przykład 28,5.')); el.value = ''; }
-  const kop = structuredClone(z()), cz = p.split('.'), ost = cz.pop(); let o = kop;
+  const wSzkicu = !!el.closest('#fzb'); if (wSzkicu && !szkicA()) return;
+  const kop = structuredClone(wSzkicu ? szkicA() : z()), cz = p.split('.'), ost = cz.pop(); let o = kop;
   for (const k of cz) o = o[k] ??= {};
   o[ost] = v; const g = p.split('.')[0], zmiany = { [g]: kop[g] };
-  if (p === 'model') Object.assign(zmiany, zModelu(z(), v));
+  if (p === 'model') Object.assign(zmiany, zModelu(wSzkicu ? szkicA() : z(), v));
   else if (['dl', 'szer', 'wys', 'ksztalt', 'poj'].includes(p)) { // ręczna zmiana: to już nie jest gotowy model
     if (p !== 'poj' && S.jest(kop.poj) && (kop.model || (kop.ksztalt || 'prostokat') === 'prostokat')) zmiany.poj = null;
     if (kop.model) { zmiany.model = ''; $('#z-model').value = ''; }
     if (zmiany.poj === null && $('#z-poj')) $('#z-poj').value = '';
   }
-  Object.assign(kop, zmiany); st.zb = st.zb.map(a => (a.id === st.id ? kop : a)); zapiszPola(st.id, zmiany);
+  Object.assign(kop, zmiany);
+  if (wSzkicu) { st.szk.a = kop; if (STRUKT.test(p)) { const id = el.id; rFzb(); document.getElementById(id)?.focus(); } return rysuj(); }
+  zmien(zmiany, { auto: true });
   if (g === 'zapasy') for (const s of wLok(kop)) if (s.id !== kop.id) { const zapasy = { ...s.zapasy, [ost]: v }; st.zb = st.zb.map(q => (q.id === s.id ? { ...q, zapasy } : q)); zapiszPola(s.id, { zapasy }); } // zapasy są wspólne dla lokalizacji
   if (p === 'metoda' && v === 'dom') wezZapasy();
   if (STRUKT.test(p)) { const id = el.id; formularze(); document.getElementById(id)?.focus(); }
   rysuj();
 });
-document.addEventListener('input', e => { if (e.target.id === 'ile-l') rPrzepis(); if (e.target.id === 'szukaj') rWiedza(); });
+document.addEventListener('input', e => { if (st.szk && e.target.id === 'akt-t') st.szk.t = e.target.value; if (st.szk && e.target.id === 'akt-uw') st.szk.uw = e.target.value; if (e.target.id === 'ile-l') rPrzepis(); if (e.target.id === 'szukaj') rWiedza(); });
 
 async function wczytajKopie(el) {
   let d; try { d = JSON.parse(await el.files[0].text()); } catch { d = null; }
@@ -444,6 +540,16 @@ const OKNA = {
     try { await chmura.dolacz(kod, imie); st.nowy = true; $('#dlg').close(); location.hash = 'dzis'; info(tl('Gotowe. Wczytuję wspólne akwaria.')); } catch (e) { info(BLEDY_KODU[e?.powod] || (e?.code === 'permission-denied' ? tl('Nie udało się użyć tego kodu. Poproś o nowy.') : tl('Nie udało się. Sprawdź internet i spróbuj ponownie.'))); $('#d-ok').disabled = false; }
   },
   gotowe() { $('#dlg').close(); },
+  ryby(d) {
+    const n = liczba(d.ile), a = z(), byl = a.ile || 0, sr = liczba(d.sr); if (!n || n % 1) { info(tl('Wpisz, ile ryb.')); return $('#d-ile').focus(); }
+    if (d.co === 'minus' && n > byl) { info(tl`W danych jest tylko ${byl}.`); return $('#d-ile').focus(); }
+    const t = chwila(d.t); if (t === null) return $('#d-t').focus();
+    $('#dlg').close(); zmien({ ile: d.co === 'minus' ? byl - n : byl + n, ...(sr ? { dlRyb: sr } : {}) }, { t, uw: d.uw.trim() }); formularze(); rysuj(); info(tl('Zapisane z datą. Plan przeliczony.'));
+  },
+  sprzet(d) {
+    const uw = d.uw.trim(); if (!uw) { info(tl('Napisz w uwagach, co zostało wymienione.')); return $('#d-uw').focus(); }
+    const t = chwila(d.t); if (t === null) return $('#d-t').focus(); $('#dlg').close(); zmien({}, { t, uw }); formularze(); rysuj(); info(tl('Zapisane.'));
+  },
 };
 // Listy akwariów każdej osoby wynikają z jej lokalizacji. Poprawia je tylko właściciel, na świeżych danych z serwera.
 const listyDla = lok => { const akw = st.zb.filter(a => !a._wl && lok[lokId(a)]); return { akw: akw.map(a => a.id).sort(), edy: akw.filter(a => lok[lokId(a)] === 'edycja').map(a => a.id).sort() }; };
@@ -483,7 +589,7 @@ function podlaczCudze(wl, mail) {
   const gotowe = () => { if (!st.gotO) st.gotO = true; pokaz(); };
   const poznany = (id, dok) => { // akwarium pokazujemy dopiero z jego wpisami, żeby plan nie mignął bez testów
     const b = c.nasluch.get(id); if (!b || !b.dok || !b.wp) return; const byl = st.zb.find(a => a.id === id);
-    const a = { ...structuredClone(b.dok), ...czeka[id], id, _wl: wl, _wlN: c.ja.wlN || tl('właściciel'), _wlM: c.mail, _rola: c.ja.edy.includes(id) ? 'edycja' : 'podglad' }, wp = b.wp, inne = uporz(a) !== uporz(byl), inneW = uporz(wp) !== uporz(st.wp.filter(w => w.aq === id));
+    const a = { ...naloz(structuredClone(b.dok), czeka[id]), id, _wl: wl, _wlN: c.ja.wlN || tl('właściciel'), _wlM: c.mail, _rola: c.ja.edy.includes(id) ? 'edycja' : 'podglad' }, wp = b.wp, inne = uporz(a) !== uporz(byl), inneW = uporz(wp) !== uporz(st.wp.filter(w => w.aq === id));
     if (!inne && !inneW) return gotowe();
     st.zb = byl ? st.zb.map(q => (q.id === id ? a : q)) : [...st.zb, a]; st.wp = [...st.wp.filter(w => w.aq !== id), ...wp];
     if (st.nowy) { st.nowy = false; wybierz(id); }
@@ -516,10 +622,10 @@ function rRaport() {
   $('#raport').innerHTML = tl`<h1>${esc(a.nazwa)}</h1><p class="maly2">${esc(nazwaLok(a))}. Raport z ${esc(new Date(t).toLocaleString(Jezyk.lokale, { dateStyle: 'long', timeStyle: 'short' }))}${a._wl ? tl`, właściciel: ${esc(wlasciciel(a))}` : ''}</p>
   <div class="stan-r ${r.stan}"><b>${glowne[0]}</b><span>${glowne[1]}${brak.length ? tl` Brakuje pomiaru: ${brak.join(', ')}.` : ''}${stare.length ? tl` Nieaktualne: ${stare.join(', ')}.` : ''}</span></div>
   <ul class="fakty"><li><b>${f(p.V, 0)} l</b>wody netto</li><li><b>${f(a.ile, 0)}</b>dyskowców</li><li><b>${esc(S.cele(a).p.nazwa)}</b>profil ryb</li><li><b>${f(k.g, 0)} g</b>pokarmu dziennie</li></ul>
-  <h2>Parametry i cele</h2><div class="scroll"><table class="rap"><thead><tr><th>Parametr</th><th>Teraz</th><th>Cel</th><th>Ocena</th><th>Zmierzono</th></tr></thead><tbody>${r.wiersze.map(x => `<tr><th scope="row">${nz(x)[0]} <small>${nz(x)[1]}</small></th><td><b>${x.v === null ? '–' : f(x.v, nz(x)[2])}</b>${x.k === 'ec' && x.v !== null && Math.abs(p.EC - x.v) > 5 ? `<br><small>${tl`teraz około ${f(p.EC, 0)}`}</small>` : ''}</td><td>${celTxt(x.cel, nz(x)[2] || 0)}</td><td class="${x.ocena ? OCENA[x.ocena][1] : 'info'}">${x.ocena ? OCENA[x.ocena][0] : tl('brak pomiaru')}</td><td${x.stary ? tl(' class="uwaga"') : ''}>${x.t ? kiedy(x.t) : ''}</td></tr>`).join('')}</tbody></table></div>
+  <h2>Parametry i cele</h2><div class="scroll"><table class="rap"><thead><tr><th>Parametr</th><th>Teraz</th><th>Cel</th><th>Ocena</th><th>Zmierzono</th></tr></thead><tbody>${r.wiersze.map(x => `<tr><th scope="row">${nz(x)[0]} <small>${nz(x)[1]}</small></th><td><b>${x.v === null ? '–' : f(x.v, nz(x)[2])}</b>${szacunek(p, S.ostatnie(W), x.k).replace(/^, (.*)$/, '<br><small>$1</small>')}</td><td>${celTxt(x.cel, nz(x)[2] || 0)}</td><td class="${x.ocena ? OCENA[x.ocena][1] : 'info'}">${x.ocena ? OCENA[x.ocena][0] : tl('brak pomiaru')}</td><td${x.stary ? tl(' class="uwaga"') : ''}>${x.t ? kiedy(x.t) : ''}</td></tr>`).join('')}</tbody></table></div>
   <h2>Podmiany</h2><p>Następna: <b>${dni <= 0 ? tl('dziś') : dni === 1 ? tl('jutro') : tl`za ${dni} dni`}, ${p.l} l</b>, czyli ${f(p.x * 100, 0)}% wody. Rytm: ${co(p.n)}.${p.ost ? tl` Ostatnia: ${f(p.ost.l)} l, ${kiedy(p.ost.t)}.` : tl(' W dzienniku nie ma jeszcze podmian.')}</p>${p.powod ? `<p>${esc(p.powod)}</p>` : ''}
   ${r.ostrz.length ? tl`<h2>Na co uważać</h2><ul class="ostrz">${r.ostrz.map(x => `<li><span class="poz ${x.poz}">${POZ[x.poz]}</span><div><h3>${esc(x.tytul)}</h3><p>${esc(x.tresc)}</p></div></li>`).join('')}</ul>` : ''}
-  <h2>Ostatnie wpisy</h2><ul class="hist rap-h">${W.slice(0, 10).map(w => `<li><span class="maly2">${esc(dataKr(w.t))}${autor(w) ? `<br>${esc(autor(w))}` : ''}</span><span>${esc(opisWpisu(w))}${w.uw ? ` <span class="maly2">${esc(w.uw)}</span>` : ''}</span></li>`).join('') || tl('<li>Dziennik jest pusty.</li>')}</ul>
+  <h2>Ostatnie wpisy</h2><ul class="hist rap-h">${[...W, ...zmianyWpisy(a)].sort((x, y) => y.t - x.t).slice(0, 10).map(w => `<li><span class="maly2">${esc(dataKr(w.t))}${autor(w) ? `<br>${esc(autor(w))}` : ''}</span><span>${esc(opisWpisu(w))}${w.uw ? ` <span class="maly2">${esc(w.uw)}</span>` : ''}</span></li>`).join('') || tl('<li>Dziennik jest pusty.</li>')}</ul>
   <div class="rzad nie-druk"><button data-a="drukuj">Drukuj lub zapisz PDF</button>${a._rola === 'podglad' ? tl('<button class="maly" data-a="opusc">Zrezygnuj z dostępu</button><button class="maly" data-a="kod">Mam kolejny kod</button>') : ''}</div>`;
 }
 
@@ -533,7 +639,7 @@ function rPrognoza(a, p, zwy, c) {
   const no3 = S.jest(p.C), naglowek = `<h2>${no3 ? tl('Prognoza: azotany w wodzie') : tl('Prognoza: przewodność wody')}</h2>`;
   if (!no3 && !S.jest(p.EC)) return naglowek + tl('<p>Wpisz pomiar przewodności albo NO₃, a pokażę prognozę.</p>');
   const cel = celPrognozy(p, c), q = S.prognoza(p, 90, zwy), zp = S.dojscie(q.plan, cel.w), zz = q.zwyczaj && S.dojscie(q.zwyczaj, cel.w);
-  const wniosek = no3 && p.g === null ? tl('Wykres pokazuje tylko, jak podmiany rozcieńczają azotany. Zrób drugi test NO₃ za 2–4 dni, a policzę też, jak szybko ich przybywa.') : [
+  const wniosek = no3 && p.g === null ? tl`Zakładam, że azotanów przybywa około ${f(p.tempo.no3)} mg/l dziennie. Zrób drugi test NO₃ za 2–4 dni, a policzę to z Twoich wyników.` : [
     { zostaje: tl('Jesteś w celu i z planem w nim zostaniesz.'), wchodzi: tl`Z planem osiągniesz cel ${zaDni(zp.d)}.`, wychodzi: tl`Jesteś w celu, ale mimo planu woda wyjdzie z niego ${zaDni(zp.d)}.`, nigdy: tl('Sam plan nie wystarczy, żeby osiągnąć cel w ciągu 3 miesięcy.') }[zp.stan],
     zz && { zostaje: tl('Przy podmianach takich jak dotąd zostaniesz w celu.'), wchodzi: tl`Przy podmianach takich jak dotąd: ${zaDni(zz.d)}.`, wychodzi: tl`Przy podmianach takich jak dotąd wyjdziesz z niego ${zaDni(zz.d)}.`, nigdy: tl('Przy podmianach takich jak dotąd nie osiągniesz go nawet w 3 miesiące.') }[zz.stan]].filter(Boolean).join(' ');
   const znak = (k, kr) => `<svg viewBox="0 0 30 12" aria-hidden="true"><path d="M2 6H28" stroke="${k}" stroke-width="3.5" stroke-linecap="round"${kr ? ' stroke-dasharray="3 6"' : ''}/></svg>`;
@@ -553,6 +659,9 @@ function opisEC(p, o, par, W, t) {
   const od = Math.max(o.ec.t, ...W.filter(w => ['podmiana', 'dolewka'].includes(w.typ) && w.t <= t).map(w => w.t)), ubylo = Math.min(p.V * 0.2, (par.l * (t - od)) / D), sucho = (p.EC * p.V) / (p.V - ubylo);
   return tl`Przewodność na teraz to szacunek. Ostatni wynik: ${f(o.ec.v, 0)} µS/cm (${kiedy(o.ec.t)}), a przybywa około ${f(p.gEC, 0)} dziennie ${p.gECdni ? tl('według Twoich pomiarów i ilości pokarmu') : tl('według ilości pokarmu')}.${sucho - p.EC > 10 ? tl` Jeśli nie było dolewki, może być około ${f(sucho, 0)}.` : ''}`;
 }
+// Dopisek „teraz około…” przy wyniku testu, gdy od testu wartość wyraźnie się zmieniła
+const PROG = { ec: 5, no3: 1, nh4: 0.05, no2: 0.01, kh: 0.1, ph: 0.1 };
+const szacunek = (p, o, k) => (k === 'ph' && p.phPoPodmianie ? tl(', po podmianie zmierz ponownie') : o[k] && k in PROG && Math.abs(p.sz[k] - o[k].v) >= PROG[k] ? tl`, teraz około ${f(p.sz[k], NAZWY[k][2])}` : '');
 function rDzis() {
   rMiejsce();
   const a = z(), W = wp(), t = Date.now(), p = S.plan(a, W, t), pr = S.przepis(p.zw, p.l), c = S.cele(p.zef), par = S.parowanie(a, W), h = S.harmonogram(a, W, t), o = S.ostatnie(W), os = S.ostrzezenia(a, W, t), kar = S.karmienie(a), fi = S.filtracja(a), doj = S.dojrzalosc(W);
@@ -560,13 +669,13 @@ function rDzis() {
   rDalej(a, W, p, pr, kar, o);
   const r = roznica(p.termin), kiedyT = r <= 0 ? tl('Dziś') : r === 1 ? tl('Jutro') : tl`Za ${r} dni`, coIle = co(p.n);
   const dol = W.filter(w => w.typ === 'dolewka').sort((x, y) => y.t - x.t)[0], dolDni = dol ? Math.max(0, Math.round((t - dol.t) / D)) : 1, dolL = Math.min(par.l * (dol ? dolDni : 1), p.V * 0.05);
-  $('#gora').innerHTML = tl`<div><div><h1>${a.kroki && !W.length ? tl`Plan na start: ${p.l} l ${coIle}` : tl`${kiedyT} podmień ${p.l} l wody`}</h1><ul class="fakty"><li><b>${f(p.x * 100, 0)}%</b>wody netto</li><li><b>${coIle}</b>${p.zrodlo === 'pomiary' ? tl('według Twoich testów') : p.uciety ? tl('na razie, ostrożnie') : tl('wartość startowa')}</li>${p.po.ec !== null && Math.abs(p.po.ec - p.EC) > 5 ? tl`<li><b>${f(p.EC, 0)} → ${f(p.po.ec, 0)}</b>µS/cm teraz i po następnej podmianie</li>` : ''}</ul><p>${pr.brak ? tl`Żeby podać przepis na wodę, potrzebuję: ${pr.brak}. <a href="#woda" style="color:#fff">Uzupełnij</a>` : tl`${skladnikiTxt(pr)}. ${p.bezSody ? tl('Bez sody, dopóki NH₃/NH₄ nie wyniesie 0. ') : ''}Podgrzej do temperatury akwarium${o.temp ? `, ${f(o.temp.v)}°C` : ''}.`}</p>${p.powod ? `<p>${esc(p.powod)}</p>` : ''}${szEC ? `<p>${szEC}</p>` : ''}<div class="rzad" style="margin-top:20px"><button class="g" data-a="dlg" data-typ="podmiana">Zapisz podmianę</button><button data-a="dlg" data-typ="dolewka">${dolL >= 0.5 ? tl`Dolej ${f(dolL)} l RO` : tl('Zapisz dolewkę')}</button><a href="#raport" style="color:#fff">Raport stanu</a></div></div>${rysunek(a, p)}</div>`;
+  $('#gora').innerHTML = tl`<div><div><h1>${a.kroki && !W.length ? tl`Plan na start: ${p.l} l ${coIle}` : tl`${kiedyT} podmień ${p.l} l wody`}</h1><ul class="fakty"><li><b>${f(p.x * 100, 0)}%</b>wody netto</li><li><b>${coIle}</b>${p.zrodlo === 'pomiary' ? tl('według Twoich testów') : p.uciety ? tl('na razie, ostrożnie') : tl('wartość startowa')}</li>${p.po.ec !== null && Math.abs(p.po.ec - p.EC) > 5 ? tl`<li><b>${f(p.EC, 0)} → ${f(p.po.ec, 0)}</b>µS/cm teraz i po następnej podmianie</li>` : ''}</ul><p>${pr.brak ? tl`Żeby podać przepis na wodę, potrzebuję: ${pr.brak}. <a href="#woda" style="color:#fff">Uzupełnij</a>` : tl`${skladnikiTxt(pr)}. ${p.bezSody ? tl('Bez sody, dopóki NH₃/NH₄ nie wyniesie 0. ') : ''}Podgrzej do temperatury akwarium${o.temp ? `, ${f(o.temp.v)}°C` : ''}.`}</p>${p.powod ? `<p>${esc(p.powod)}</p>` : ''}${szEC ? `<p>${szEC}</p>` : ''}<div class="rzad" style="margin-top:20px"><button class="g" data-a="dlg" data-typ="podmiana">Zapisz podmianę</button><button data-a="dlg" data-typ="dolewka">${dolL >= 0.5 ? tl`Dolej ${f(dolL)} l RO` : tl('Zapisz dolewkę')}</button><button data-a="zmiana">Coś się zmieniło</button><a href="#raport" style="color:#fff">Raport stanu</a></div></div>${rysunek(a, p)}</div>`;
   const serw = [['gabka', 'gabkaDni'], a.prefiltr && ['prefiltr', 'prefDni'], (a.filtry || []).some(q => q.typ === 'kubelek') && ['kubelek', 'kubDni']].filter(Boolean).map(([k, d]) => { const ost = W.filter(w => w.typ === 'serwis' && w.co === k).sort((x, y) => y.t - x.t)[0]; const baza = ost?.t ?? (k === 'kubelek' && a.start ? new Date(a.start + 'T12:00').getTime() : null); return a[d] ? tl`<div><dt>${SERWIS[k]}, co ${f(a[d], 0)} dni</dt><dd class="${baza && baza + a[d] * D < t ? 'uwaga' : ''}">${baza ? kiedy(baza + a[d] * D) : tl('zapisz pierwsze')}</dd></div>` : ''; }).join('');
   const pora = h.lista.filter(x => x.pora), zwy = a.zwyklaL > 0 && a.zwyklaDni > 0 ? { x: Math.min(1, a.zwyklaL / p.V), n: a.zwyklaDni } : null;
-  const mkh = p.g ?? p.gKarm;
+  const mkh = p.g ?? p.gKarm, wczoraj = dzien0(dzien0(t) - D / 2), wszystko = [...W, ...zmianyWpisy(a)], bezWpisow = W.length > 0 && !wszystko.some(w => w.t >= wczoraj);
   $('#dzis2').innerHTML = tl`${os.length ? tl`<section class="band"><div><h2>Na co uważać</h2><ul class="ostrz">${os.map(x => `<li><span class="poz ${x.poz}">${POZ[x.poz]}</span><div><h3>${esc(x.tytul)}</h3><p>${esc(x.tresc)}</p></div></li>`).join('')}</ul></div></section>` : ''}
   ${rGlony(a, W, t)}
-  <section class="band jasny"><div><h2>${pora.length ? tl`Do zmierzenia: ${pora.map(x => NAZWY[x.k][0]).join(', ')}` : tl('Pomiary są aktualne')}</h2><p>${h.czeste ? tl`Mierz częściej, bo ${h.niedojrzaly ? tl('jest niepotwierdzona dojrzałość filtra (7 dni z NH₃/NH₄ i NO₂ równym 0)') : h.powod === tl('ryby z odłowu') ? tl('masz ryby z odłowu') : h.powod}.` : tl('Akwarium jest stabilne, więc wystarczy rzadszy harmonogram.')}</p><div class="pomiary">${h.lista.map(x => { const q = o[x.k], [n, j, m] = NAZWY[x.k], oc = q && S.ocena(x.k, q.v, p.zef); return `<button class="${x.pora ? 'pora' : ''}" data-a="mierz" data-k="${x.k}">${n}<b class="${oc === 'alarm' || oc === 'uwaga' ? oc : ''}">${q ? `${f(q.v, m)} <small style="display:inline">${j}</small>` : tl('brak')}</b><small>${x.pora ? (q ? tl`zmierz, ostatnio ${kiedy(q.t)}` : tl('zmierz')) : tl`następny ${kiedy(x.termin)}`}${x.k === 'ec' && szEC ? tl`, teraz około ${f(p.EC, 0)}` : ''}</small></button>`; }).join('')}</div></div></section>
+  <section class="band jasny"><div><h2>${pora.length ? tl`Do zmierzenia: ${pora.map(x => NAZWY[x.k][0]).join(', ')}` : tl('Pomiary są aktualne')}</h2><p>${h.czeste ? tl`Mierz częściej, bo ${h.niedojrzaly ? tl('jest niepotwierdzona dojrzałość filtra (7 dni z NH₃/NH₄ i NO₂ równym 0)') : h.powod === tl('ryby z odłowu') ? tl('masz ryby z odłowu') : h.powod}.` : tl('Akwarium jest stabilne, więc wystarczy rzadszy harmonogram.')}</p>${bezWpisow ? tl`<p><b>Wczoraj nie było żadnych wpisów.</b> O 0:01 wartości zostały przeliczone na dziś: od ostatnich testów przybyło związków azotu i przewodności, a pH mogło spaść. To szacunek, który nie zastępuje testu. <a href="#pomiary">Dzień po dniu</a></p>` : ''}<div class="pomiary">${h.lista.map(x => { const q = o[x.k], [n, j, m] = NAZWY[x.k], oc = q && S.ocena(x.k, q.v, p.zef); return `<button class="${x.pora ? 'pora' : ''}" data-a="mierz" data-k="${x.k}">${n}<b class="${oc === 'alarm' || oc === 'uwaga' ? oc : ''}">${q ? `${f(q.v, m)} <small style="display:inline">${j}</small>` : tl('brak')}</b><small>${x.pora ? (q ? tl`zmierz, ostatnio ${kiedy(q.t)}` : tl('zmierz')) : tl`następny ${kiedy(x.termin)}`}${szacunek(p, o, x.k)}</small></button>`; }).join('')}</div></div></section>
   <section class="band"><div class="dwa"><div>${rPrognoza(a, p, zwy, c)}</div>
   <div><h2>Bilans</h2><dl><div><dt>Pokarm dziennie</dt><dd>${f(kar.g, 0)} g, w tym ${f(kar.b)} g białka</dd></div><div><dt>Azotany z pokarmu, teoretycznie</dt><dd>${f(kar.no3)} mg/l dziennie</dd></div><div><dt>Azotany według testów</dt><dd>${p.g !== null ? f(p.g) + tl(' mg/l dziennie') : tl('potrzebne 2 testy NO₃')}</dd></div><div><dt>Zużycie KH przez filtr</dt><dd>${f(0.09 * mkh)} °dKH dziennie</dd></div>${p.nh3 !== null ? tl`<div><dt>Toksyczny NH₃</dt><dd class="${p.nh3 >= 0.02 ? 'alarm' : ''}">${f(p.nh3, 4)} mg/l</dd></div>` : ''}<div><dt>Filtr biologiczny</dt><dd>${{ nieznany: tl('zmierz NH₃/NH₄ i NO₂'), niedojrzaly: tl('nie nadąża'), potwierdzanie: tl`${f(doj.dni, 0)} z 7 dni na zero`, dojrzaly: tl('dojrzały') }[doj.stan]}</dd></div>${fi.przeplyw ? tl`<div><dt>Obrót wody</dt><dd>${f(fi.obrot)} × na godzinę</dd></div>` : ''}<div><dt>Parowanie</dt><dd>${f(par.l)} l dziennie${par.zrodlo === 'pomiar' ? '' : tl(' (szacunek)')}</dd></div>${serw}</dl></div></div></section>`;
   rysujPrognoze(p, zwy, c);
@@ -582,13 +691,23 @@ function rGlony(a, W, t) {
 }
 
 // ── Pozostałe widoki ────────────────────────────────────────
-const opisWpisu = w => (w.typ === 'pomiar' ? S.POLA.filter(k => S.jest(w[k])).map(k => `${NAZWY[k][0]} ${f(w[k], NAZWY[k][2])}`).concat(S.jest(w.glony) ? tl`glony: ${S.OCENY[w.glony]}${w.rodzaj && S.RODZAJE[w.rodzaj] ? `, ${S.RODZAJE[w.rodzaj][0].toLowerCase()}` : ''}` : []).concat(S.jest(w.parow) ? tl`parowanie ${f(w.parow)} l dziennie` : []).join(' · ') : w.typ === 'serwis' ? tl`Czyszczenie: ${SERWIS[w.co] || ''}` : `${w.typ === 'podmiana' ? tl('Podmiana') : tl('Dolewka')} ${f(w.l)} l${w.ecW != null ? tl`, nowa woda ${f(w.ecW, 0)} µS/cm` : ''}${S.jest(w.ec) ? tl`, w akwarium po niej ${f(w.ec, 0)} µS/cm` : ''}`);
+const opisWpisu = w => (w.typ === 'zmiana' ? (x => (x ? tl`Zmiana danych: ${x}.` : tl('Sprzęt lub uwaga:')))(opisZmiany(st.zb.find(a => a.id === w.aq), w)) : w.typ === 'pomiar' ? S.POLA.filter(k => S.jest(w[k])).map(k => `${NAZWY[k][0]} ${f(w[k], NAZWY[k][2])}`).concat(S.jest(w.glony) ? tl`glony: ${S.OCENY[w.glony]}${w.rodzaj && S.RODZAJE[w.rodzaj] ? `, ${S.RODZAJE[w.rodzaj][0].toLowerCase()}` : ''}` : []).concat(S.jest(w.parow) ? tl`parowanie ${f(w.parow)} l dziennie` : []).join(' · ') : w.typ === 'serwis' ? tl`Czyszczenie: ${SERWIS[w.co] || ''}` : `${w.typ === 'podmiana' ? tl('Podmiana') : tl('Dolewka')} ${f(w.l)} l${w.ecW != null ? tl`, nowa woda ${f(w.ecW, 0)} µS/cm` : ''}${S.jest(w.ec) ? tl`, w akwarium po niej ${f(w.ec, 0)} µS/cm` : ''}`);
+const wierszWpisu = w => { const a = z(); return tl`<li><span class="maly2">${esc(dataKr(w.t))}${autor(w) ? `<br>${esc(autor(w))}` : ''}</span><span>${esc(opisWpisu(w))}${w.uw ? ` <span class="maly2">${esc(w.uw)}</span>` : ''}</span><span class="rzad" style="gap:6px;flex-wrap:nowrap">${w.typ === 'zmiana' ? '' : tl`<button class="maly" data-a="edytuj" data-id="${esc(w.id)}">Popraw</button>`}${a._wl && w.kto !== konto?.uid ? '' : tl`<button class="maly" data-a="${w.typ === 'zmiana' ? 'cofnij' : 'usun'}" data-id="${esc(w.id)}">${w.typ === 'zmiana' ? tl('Cofnij') : tl('Usuń')}</button>`}</span></li>`; };
 function rPomiary() {
   const W = wp().sort((a, b) => b.t - a.t), a = z(), pl = S.plan(a, W, Date.now()), p = S.cele(a).p, po4 = S.cele(pl.zef).po4;
   const kt = ['no3', 'ec', 'ph', 'nh4', 'no2', 'kh', 'temp', 'gh', 'po4', 'glony'].filter(k => W.some(w => S.jest(w[k])));
   $('#male').innerHTML = kt.map(k => tl`<div><h3>${NAZWY[k][0]} <small class="maly2">${NAZWY[k][1]}</small></h3><svg class="wykres" id="w-${k}" role="img" aria-label="${NAZWY[k][0]} w czasie"></svg></div>`).join('') || tl('<p>Po pierwszym pomiarze zobaczysz tu wykresy z zaznaczonym zakresem docelowym.</p>');
   for (const k of kt) wykres($('#w-' + k), { serie: [{ p: W.filter(w => S.jest(w[k])).map(w => [w.t, w[k]]).reverse(), k: 'var(--ok)', kropki: 1 }], pasmo: { ec: p.ec, ph: p.ph, kh: p.kh, gh: p.gh, temp: p.temp }[k], linia: k === 'no3' ? [pl.limit, pl.limit < pl.limitRyb ? tl('cel') : tl('limit')] : k === 'po4' && po4 ? [po4, tl('cel')] : null, osX: t => new Date(t).toLocaleDateString(Jezyk.lokale, { day: 'numeric', month: 'short' }), m: NAZWY[k][2] });
-  $('#hist').innerHTML = W.slice(0, 200).map(w => tl`<li><span class="maly2">${esc(dataKr(w.t))}${autor(w) ? `<br>${esc(autor(w))}` : ''}</span><span>${esc(opisWpisu(w))}${w.uw ? ` <span class="maly2">${esc(w.uw)}</span>` : ''}</span><span class="rzad" style="gap:6px;flex-wrap:nowrap"><button class="maly" data-a="edytuj" data-id="${esc(w.id)}">Popraw</button>${a._wl && w.kto !== konto?.uid ? '' : tl`<button class="maly" data-a="usun" data-id="${esc(w.id)}">Usuń</button>`}</span></li>`).join('') || tl('<li>Dziennik jest pusty.</li>');
+  rDni(a, W);
+  $('#hist').innerHTML = [...W, ...zmianyWpisy(a)].sort((x, y) => y.t - x.t).slice(0, 200).map(wierszWpisu).join('') || tl('<li>Dziennik jest pusty.</li>');
+}
+// Ostatnie dwa tygodnie: co wyszło w testach (pogrubione), a co jest przeliczone na koniec dnia
+function rDni(a, W) {
+  const t0 = Date.now(), pocz = Math.min(...W.map(w => w.t)), KOL = ['no3', 'nh4', 'no2', 'ph', 'kh', 'ec'], tn0 = new Date(t0), dnia = i => new Date(tn0.getFullYear(), tn0.getMonth(), tn0.getDate() - i, 0, 1).getTime();
+  const chwile = Array.from({ length: 14 }, (_, i) => ({ od: dnia(i) - 6e4, t: i ? dnia(i - 1) : t0 })).filter(q => q.t > pocz);
+  $('#dni').hidden = !chwile.length; if (!chwile.length) return;
+  const l = S.dni(a, W, chwile.map(q => q.t));
+  $('#dni').innerHTML = tl`<div><h2>Dzień po dniu</h2><p><b>Pogrubione</b> to Twoje testy. Reszta to szacunek przeliczany codziennie o 0:01: z pokarmu przybywa związków azotu i przewodności, a pH spada.</p><div class="scroll"><table class="dni"><thead><tr><th>Dzień</th>${KOL.map(k => `<th>${k === 'ec' ? 'µS/cm' : NAZWY[k][0]}</th>`).join('')}<th>Podmiana</th><th>Pokarm</th><th>Dyskowce</th></tr></thead><tbody>${l.map((d, i) => { const { od, t } = chwile[i], pod = W.filter(w => w.typ === 'podmiana' && w.t >= od && w.t < t + 1).reduce((s, w) => s + (w.l || 0), 0); return `<tr><th scope="row">${i ? esc(new Date(od).toLocaleDateString(Jezyk.lokale, { day: 'numeric', month: 'short' })) : tl('dziś')}</th>${KOL.map(k => { const q = d.o[k]; return `<td>${!q ? '–' : q.t >= od ? `<b>${f(q.v, NAZWY[k][2])}</b>` : `<span class="szac">≈ ${f(d.sz[k], NAZWY[k][2])}</span>`}</td>`; }).join('')}<td>${pod ? `${f(pod)} l` : ''}</td><td>${f(d.g, 0)} g</td><td>${f(d.ile, 0)}</td></tr>`; }).join('')}</tbody></table></div></div>`;
 }
 function rPrzepis() {
   const a = z(), p = S.plan(a, wp(), Date.now()), il = liczba($('#ile-l')?.value) || p.l, w = S.przepis(p.zw, il), o = S.ostatnie(wp()), x = Math.min(1, il / p.V), po = S.jest(p.EC) && S.jest(w.ec) ? S.poPodmianie(p.EC, w.ec, x) : null;
@@ -601,11 +720,11 @@ function rWoda() {
 }
 function rAkw() {
   rOsoby();
-  const a = z(), k = S.karmienie(a), fi = S.filtracja(a), ob = S.obsada(a);
+  const a = szkicA() || z(), k = S.karmienie(a), fi = S.filtracja(a), ob = S.obsada(a);
   $('#netto-op').textContent = tl`${S.jest(a.netto) && a.netto > 0 ? tl('Do obliczeń') : tl('Przyjmuję')} ${f(S.litry(a), 0)} l netto z ${f(S.brutto(a), 0)} l brutto${a.model ? tl(' podanych przez producenta lub sprzedawcę') : (a.ksztalt || 'prostokat') !== 'prostokat' && !a.poj ? tl(' (szacunek z kształtu, sprawdź pojemność na etykiecie)') : ''}.${ob ? tl` To ${f(ob, 0)} l na dyskowca.` : ''}`;
   $('#karm-op').textContent = tl`Razem ${f(k.g)} g dziennie, w tym ${f(k.b)} g białka. Teoretycznie daje to do ${f(k.no3)} mg/l NO₃ dziennie.`;
   $('#filtr-op').textContent = fi.przeplyw || fi.media ? `${fi.przeplyw ? tl`Obrót wody ${f(fi.obrot)} razy na godzinę${fi.zmierzony ? '' : tl(' (60% przepływu z pudełka)')}. ` : ''}${fi.media ? tl`Wkłady to ${f(fi.procent)}% wody.` : ''}` : tl('Wpisz przepływ i litry wkładów, a policzę obrót wody.');
-  const l = Sponsorzy.polecane(S, a, wp());
+  const l = Sponsorzy.polecane(S, z(), wp());
   $('#polecane').innerHTML = l.length ? tl`<h2>Co może się przydać</h2><p>Produkty sponsorów PKMD dobrane do Twojego akwarium. Na obliczenia nie mają wpływu.</p><ul class="pol">${l.map(x => `<li><b>${linkP(x.p)}</b><span>${esc(x.po)}</span></li>`).join('')}</ul>` : '';
 }
 function rWiedza() {
@@ -639,7 +758,11 @@ function rysuj() {
   if (got && z()) WIDOKI[w]?.();
 }
 addEventListener('hashchange', rysuj);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#dlg').open && ostWidok === 'dzis') rysuj(); });
+// Nowy dzień: o 0:01 wszystko liczy się od nowa. Uśpiony telefon robi to po wybudzeniu.
+let dzienRys = dzien0(Date.now());
+const nowyDzien = () => { if (dzien0(Date.now()) === dzienRys) return false; dzienRys = dzien0(Date.now()); rysuj(); return true; };
+(function oPolnocy() { const d = new Date(); setTimeout(() => { nowyDzien(); oPolnocy(); }, new Date(d.getFullYear(), d.getMonth(), d.getDate() + (d.getHours() || d.getMinutes() ? 1 : 0), 0, 1).getTime() - d + 500); })();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !nowyDzien() && !$('#dlg').open && ostWidok === 'dzis') rysuj(); });
 
 // Nowa wersja: numer czytamy z opublikowanej strony z pominięciem pamięci przeglądarki
 const WERSJA = $('#wersja').textContent.match(/[\d.]+/)[0], wersjaZ = t => t.match(/id="wersja">wersja ([\d.]+)</)?.[1];
@@ -671,7 +794,14 @@ document.addEventListener('click', async e => {
   if (a === 'nowe-pomin') zakoncz(false);
   if (a === 'nowe-wstecz') { if (nowe.nr > 1) przejdz(nowe.nr - 1); else { nowe = null; pam.set('dyskowce-nowe', null); location.hash = z() ? 'dzis' : 'start'; } }
   if (a === 'ukryj-dalej') { st.zb = st.zb.map(q => (q.id === st.id ? { ...q, kroki: false } : q)); zapiszPola(st.id, { kroki: false }); rysuj(); }
-  if (a === 'pokarm') { location.hash = 'akwarium'; setTimeout(() => { $('#f-pokarm').scrollIntoView(); $('#z-pokarmy-0-g')?.focus({ preventScroll: true }); }, 60); }
+  if (a === 'pokarm') { location.hash = 'akwarium'; setTimeout(() => edytujSekcje('pokarm'), 60); }
+  if (a === 'zmiana') oknoZmiany();
+  if (a === 'ryby') oknoRyby();
+  if (a === 'sprzet') oknoSprzet();
+  if (a === 'akt') { if ($('#dlg').open) $('#dlg').close(); if (location.hash === '#akwarium') edytujSekcje(b.dataset.s); else { location.hash = 'akwarium'; setTimeout(() => edytujSekcje(b.dataset.s), 60); } }
+  if (a === 'akt-ok') zapiszSekcje();
+  if (a === 'akt-nie') { const id = st.szk.s; st.szk = null; rFzb(); rysuj(); $('#f-' + id).scrollIntoView(); }
+  if (a === 'cofnij' && potw()) { pewne = null; cofnijZmiane(b.dataset.id); }
   if (a === 'do') document.getElementById(b.dataset.do).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   if (a === 'zaloguj') oknoKonta('wejdz');
   if (a === 'aktual') aktualizuj(b);
@@ -691,21 +821,21 @@ document.addEventListener('click', async e => {
   if (a === 'usun-osobe' && potw()) { pewne = null; zmienRole(b.dataset.id, null); }
   if (a === 'opusc' && potw()) { pewne = null; opusc(z()._wl); }
   if (a === 'dlg') okno(b.dataset.typ, b.dataset.co ? { co: b.dataset.co } : {});
-  if (a === 'glony') { const gl = { ...z().glony, on: !z().glony?.on }; st.zb = st.zb.map(q => (q.id === st.id ? { ...q, glony: gl } : q)); zapiszPola(st.id, { glony: gl }); formularze(); rysuj(); info(gl.on ? tl('Włączone. Zacznij od pierwszego zadania.') : tl('Wyłączone. Plan jest taki jak wcześniej.')); }
+  if (a === 'glony') { const gl = { ...z().glony, on: !z().glony?.on }; zmien({ glony: gl }, { auto: true }); formularze(); rysuj(); info(gl.on ? tl('Włączone. Zacznij od pierwszego zadania.') : tl('Wyłączone. Plan jest taki jak wcześniej.')); }
   if (a === 'zamknij') $('#dlg').close();
-  if (a === 'dom') { st.zb = st.zb.map(q => (q.id === st.id ? { ...q, metoda: 'dom' } : q)); zapiszPola(st.id, { metoda: 'dom' }); wezZapasy(); formularze(); rysuj(); $('#z-metoda').focus(); }
+  if (a === 'dom') { zmien({ metoda: 'dom' }, { auto: true }); wezZapasy(); formularze(); rysuj(); $('#z-metoda').focus(); }
   if (a === 'anuluj') { st.edyt = null; szkic = null; formPomiar(); }
   if (a === 'mierz') { location.hash = 'pomiary'; setTimeout(() => $('#p-' + b.dataset.k)?.focus(), 60); }
   if (a === 'edytuj') { const w = st.wp.find(q => q.id === b.dataset.id); if (w.typ === 'pomiar') { st.edyt = w; formPomiar(w); scrollTo(0, 0); } else okno(w.typ, w); }
   if (a === 'usun' && potw()) { pewne = null; usunWpis(b.dataset.id); }
-  if (a === 'dodaj-el' || a === 'usun-el') { const l = b.dataset.l, n = structuredClone(z()); n[l] ||= []; a === 'dodaj-el' ? n[l].push(l === 'pokarmy' ? { typ: 'granulat', jak: 'g', g: null, d: null, h: null, szt: 1, proc: null } : { typ: 'kubelek', nazwa: '', media: null, przeplyw: null, zmierzony: null }) : n[l].splice(b.dataset.i, 1); st.zb = st.zb.map(q => (q.id === st.id ? n : q)); zapiszPola(st.id, { [l]: n[l] }); formularze(); rysuj(); }
+  if (a === 'dodaj-el' || a === 'usun-el') { const l = b.dataset.l, n = szkicA(); if (!n) return; n[l] ||= []; a === 'dodaj-el' ? n[l].push(l === 'pokarmy' ? { typ: 'granulat', jak: 'g', g: null, d: null, h: null, szt: 1, proc: null } : { typ: 'kubelek', nazwa: '', media: null, przeplyw: null, zmierzony: null }) : n[l].splice(b.dataset.i, 1); rFzb(); rysuj(); }
   if (a === 'usun-zb' && potw()) { pewne = null; const id = st.id, moje = st.wp.filter(w => w.aq === id); delete czeka[id];
     if (st.zrodlo === 'db') try { if (z()._wl) return; await kolZ.doc(id).delete(); for (const w of moje) await kolW.doc(w.id).delete(); } catch (x) { return blad(x); }
     st.zb = st.zb.filter(q => q.id !== id); st.wp = st.wp.filter(w => w.aq !== id); if (st.zrodlo !== 'db') lokalnie(); location.hash = 'dzis'; wybierz(st.zb[0]?.id ?? null); info(tl('Akwarium usunięte.')); }
   if (a === 'kopia') { const u = URL.createObjectURL(new Blob([JSON.stringify({ zb: st.zb, wp: st.wp })], { type: 'application/json' })), l = document.createElement('a'); l.href = u; l.download = `akwarium-${lokalna(Date.now()).slice(0, 10)}.json`; l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
   if (a === 'wczytaj') $('#plik').click();
   if (a === 'wczytaj-start') $('#plik-start').click();
-  if (a === 'csv') { const k = ['typ', ...S.POLA, 'glony', 'rodzaj', 'parow', 'l', 'ecW', 'co', 'uw'], t = [['data', ...k].join(';'), ...wp().sort((x, y) => x.t - y.t).map(w => [lokalna(w.t).replace('T', ' '), ...k.map(q => (typeof w[q] === 'number' ? Jezyk.pole(w[q]) : `"${String(w[q] ?? '').replace(/"/g, '""')}"`))].join(';'))].join('\n'); try { await navigator.clipboard.writeText(t); info(tl('Skopiowane. Wklej do arkusza.')); } catch { info(tl('Przeglądarka nie pozwoliła skopiować.')); } }
+  if (a === 'csv') { const k = ['typ', ...S.POLA, 'glony', 'rodzaj', 'parow', 'l', 'ecW', 'co', 'uw'], t = [['data', ...k].join(';'), ...[...wp(), ...zmianyWpisy(z()).map(w => ({ ...w, uw: [opisZmiany(z(), w), w.uw].filter(Boolean).join('. ') }))].sort((x, y) => x.t - y.t).map(w => [lokalna(w.t).replace('T', ' '), ...k.map(q => (typeof w[q] === 'number' ? Jezyk.pole(w[q]) : `"${String(w[q] ?? '').replace(/"/g, '""')}"`))].join(';'))].join('\n'); try { await navigator.clipboard.writeText(t); info(tl('Skopiowane. Wklej do arkusza.')); } catch { info(tl('Przeglądarka nie pozwoliła skopiować.')); } }
 });
 
 // ── Start ───────────────────────────────────────────────────
@@ -727,7 +857,7 @@ function podlacz(kz, kw) {
   const porz = l => [...l].sort((a, b) => (a.utw || 0) - (b.utw || 0));
   kolZ.onSnapshot(s => {
     if (s.metadata.fromCache && s.empty) return;
-    const nowe = porz(s.docs.map(d => ({ ...structuredClone(d.data()), ...czeka[d.id], id: d.id })));
+    const nowe = porz(s.docs.map(d => ({ ...naloz(structuredClone(d.data()), czeka[d.id]), id: d.id })));
     const inne = uporz(nowe) !== uporz(st.zb.filter(a => !a._wl));
     st.zb = [...nowe, ...st.zb.filter(a => a._wl)]; st.swieze = !s.metadata.fromCache; const pierwszy = !st.gotZ; st.gotZ = true; ok(s);
     if (inne) listaZb();

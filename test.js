@@ -52,6 +52,20 @@ const g=S.glony(on,l,T);A(/Skróć światło z 10 do 6/.test(g.rady[0].tytul));A
 {const x={...M,ile:4,pokarmy:[{typ:'granulat',jak:'g',g:2}]},d={typ:'pomiar',ph:7,nh4:0,no2:0,no3:10,kh:3,temp:28.5,ec:300},st=(o,z=x)=>S.raport(z,[{t:T,...d,...o}],T).stan,w=(k,z=x)=>S.raport(z,[{t:T,...d}],T).wiersze.find(q=>q.k===k);
 A.equal(st({}),'ok');A.equal(st({no2:.2}),'alarm');A.equal(st({no3:30}),'uwaga');A.equal(S.raport(x,[],T).stan,'brak');A.equal(S.raport(x,[{t:T-90*D,...d}],T).stan,'brak');A(S.raport(x,[{t:T-90*D,...d}],T).wiersze.every(q=>q.v===null||q.stary));
 A.deepEqual(w('no3').cel,[0,20]);A.deepEqual(w('no3',{...x,glony:{on:true}}).cel,[0,10]);A.deepEqual(w('ec',{...x,cele:{ec:200}}).cel,[200,200]);A(!w('po4')&&w('po4',{...x,glony:{on:true}}));n+=10}
+// historia danych: pierwotne wartości zostają, a każdy dzień liczy się z danych, które wtedy obowiązywały
+{const A0={...M,utw:T-10*D},hist=(...z)=>({pierw:{t:A0.utw,pierw:true,pola:{ile:9,dlRyb:12,pokarmy:M.pokarmy,filtry:[{typ:'kubelek',nazwa:'A',zmierzony:450}]}},...Object.fromEntries(z.map((w,i)=>['z'+i,w]))}),por=s=>[{...M.pokarmy[0],szt:s}],no3=(d,v,x)=>({t:T-d*D,typ:'pomiar',no3:v,...x});
+const z1={...A0,pokarmy:por(1/3),ile:8,hist:hist({t:T-4*D,pola:{pokarmy:por(1/3)}},{t:T-2*D,pola:{ile:8}},{t:T-D,us:true,pola:{ile:99}})};
+A.equal(S.zNa(z1,T-5*D).pokarmy[0].szt,1);A.equal(S.zNa(z1,T-3*D).ile,9);A.equal(S.zNa(z1,T),z1);A.equal(S.polaNa(z1,T).ile,8);
+// 4 dni pełnej porcji i 4 dni jednej trzeciej dają to samo tempo na porcję
+const ob=S.obciazenie(z1),pelne=S.obciazenie(A0).teraz;bl(ob.calka(T-8*D,T)*ob.teraz,4*pelne+4*ob.teraz,.001,'obciążenie');bl(S.przyrost(z1,[no3(8,10),no3(0,10+.2*(4*pelne+4*ob.teraz))]).g,.2*ob.teraz,.001,'tempo po zmianie porcji');
+bl(S.obciazenie({...A0,pokarmy:por(0),hist:hist({t:T-D,pola:{pokarmy:por(0)}})}).teraz,.15*pelne,.001,'głodówka');
+A(S.swiezaZmiana({...A0,filtry:[{typ:'kubelek',nazwa:'B'}],hist:hist({t:T-D,pola:{filtry:[{typ:'kubelek',nazwa:'B'}]}})},T).filtr);A.equal(S.swiezaZmiana({...A0,filtry:[{typ:'kubelek',nazwa:'A',zmierzony:360}],hist:hist({t:T-D,pola:{filtry:[{typ:'kubelek',nazwa:'A',zmierzony:360}]}})},T).filtr,null);
+A(S.srednica({...A0,dlRyb:6},T+270*D)>13);bl(S.srednica(z1,A0.utw),12,0,'średnica');
+// codzienne przeliczenie: azot i przewodność rosną, pH spada, ostrzeżenia zostają
+const w=[no3(0,100,{nh4:6,no2:.02,kh:0,ph:5.5,ec:1030})],p=d=>S.plan(M,w,T+d*D),a=p(0),b=p(1),c=p(3);
+for(const k of['no3','nh4','no2','ec'])A(a.sz[k]<b.sz[k]&&b.sz[k]<c.sz[k],k);A(b.sz.ph<5.5&&c.sz.ph<b.sz.ph&&p(60).sz.ph>=5);bl(b.nh3,b.nh4A*S.udzialNH3(5.5,28.5),1e-9,'NH3 z pH z testu');
+const q=S.plan(M,[no3(0,10,{nh4:1.05,no2:0,ph:7}),{t:T+D/2,typ:'podmiana',l:120}],T+D);A(q.sz.nh4<1&&q.alarm,'podmiana nie wycisza testu');A.equal(S.plan(M,[no3(0,10,{nh4:0,no2:0,ph:7})],T+5*D).sz.nh4,0);
+A.equal(S.dni(z1,w,[T-5*D,T+D]).map(x=>x.ile).join(),'9,8');n+=20}
 // puste i skrajne dane nie dają NaN
 for(const z of [{},{profil:'heckel'},{...M,metoda:'samkran'},{...M,pokarmy:[],ile:0},{...M,mineral:null}]){const p=S.plan(z,[],T);JSON.stringify(p,(k,v)=>{if(typeof v==='number')A(isFinite(v),k+' '+v);return v});S.ostrzezenia(z,[],T);S.prognoza(p,14,{x:.1,n:2.5});S.harmonogram(z,[],T);S.filtracja(z);S.raport(z,[],T);n++}
 // kostka i składniki z domu

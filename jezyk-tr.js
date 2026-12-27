@@ -1138,7 +1138,6 @@ Object.assign((typeof Jezyk === 'undefined' ? require('./jezyk.js') : Jezyk).slo
   'Dokładny, 6,0–8,0': 'Hassas, 6,0–8,0',
   'z wybranym wskaźnikiem': 'seçilen indikatör',
   'Porównaj w świetle dziennym z paskiem skali dla tego samego wskaźnika.': 'Gün ışığında aynı indikatörün skala şeridiyle karşılaştırın.',
-  'Zacznij od zakresu szerokiego. Dokładny ma sens tylko między 6,0 a 8,0, a przy niższym pH pokaże swoje najniższe pole.': 'Geniş aralıkla başlayın. Hassas olan yalnızca 6,0 ile 8,0 arasında işe yarar, daha düşük pH değerinde en alt alanını gösterir.',
   'Twardość ogólna i węglanowa': 'Genel ve karbonat sertliği',
   '1 kropla = 1°': '1 damla = 1°',
   'barwa zmieni się z niebieskofioletowej na żółtozieloną': 'renk mavi-mordan sarı-yeşile dönene kadar',
@@ -1264,4 +1263,9 @@ Object.assign((typeof Jezyk === 'undefined' ? require('./jezyk.js') : Jezyk).slo
   'Trzymaj otwartą fiolkę około 2 cm nad białym papierem skali, patrz z góry w świetle dziennym i porównaj z polami.': 'Açık tüpü skalanın beyaz kâğıdının yaklaşık 2 cm üzerinde tutun, gün ışığında yukarıdan bakın ve alanlarla karşılaştırın.',
   'Połóż skalę płasko, trzymaj otwartą fiolkę nad jej białym papierem i fotografuj pionowo z góry.': 'Skalayı düz koyun, açık tüpü beyaz kâğıdının üzerinde tutun ve tam yukarıdan çekin.',
   'To test do wody morskiej i pielęgnic z Malawi. Skala ma osobne liczby dla wody słodkiej i morskiej. Do dyskowców wybierz pH z dwoma zakresami.': 'Bu test deniz suyu ve Malawi çiklitleri içindir. Skalada tatlı ve tuzlu su için ayrı sayılar vardır. Diskus için iki aralıklı pH testini seçin.',
+  'Zacznij od zakresu szerokiego. Dokładny ma sens tylko między 6,0 a 8,0, a przy niższym pH pokaże tylko pole <6.': 'Geniş aralıkla başlayın. Hassas olan yalnızca 6,0 ile 8,0 arasında işe yarar, daha düşük pH değerinde yalnızca <6 alanını gösterir.',
+  'Omiń wydrukowaną liczbę.': 'Basılı sayıya dokunmayın.',
+  'poza skalą ({0})': 'skala dışında ({0})',
+  'Wynik jest poza tym zakresem. Zrób test drugim wskaźnikiem, 4,5–9,0.': 'Sonuç bu aralığın dışında. Testi diğer indikatörle yapın, 4,5–9,0.',
+  'Wynik jest poza skalą testu. Zmierz pH miernikiem.': 'Sonuç test skalasının dışında. pH değerini ölçüm cihazıyla ölçün.',
 });

@@ -1138,7 +1138,6 @@ Object.assign((typeof Jezyk === 'undefined' ? require('./jezyk.js') : Jezyk).slo
   'Dokładny, 6,0–8,0': 'Fine, 6.0–8.0',
   'z wybranym wskaźnikiem': 'with the chosen indicator',
   'Porównaj w świetle dziennym z paskiem skali dla tego samego wskaźnika.': 'Compare in daylight with the chart strip for the same indicator.',
-  'Zacznij od zakresu szerokiego. Dokładny ma sens tylko między 6,0 a 8,0, a przy niższym pH pokaże swoje najniższe pole.': 'Start with the wide range. The fine one is useful only between 6.0 and 8.0; at a lower pH it will show its lowest field.',
   'Twardość ogólna i węglanowa': 'General and carbonate hardness',
   '1 kropla = 1°': '1 drop = 1°',
   'barwa zmieni się z niebieskofioletowej na żółtozieloną': 'the colour changes from blue-violet to yellow-green',
@@ -1264,4 +1263,9 @@ Object.assign((typeof Jezyk === 'undefined' ? require('./jezyk.js') : Jezyk).slo
   'Trzymaj otwartą fiolkę około 2 cm nad białym papierem skali, patrz z góry w świetle dziennym i porównaj z polami.': 'Hold the open vial about 2 cm above the white paper of the chart, look from above in daylight and compare with the fields.',
   'Połóż skalę płasko, trzymaj otwartą fiolkę nad jej białym papierem i fotografuj pionowo z góry.': 'Lay the chart flat, hold the open vial above its white paper and take the photo from straight above.',
   'To test do wody morskiej i pielęgnic z Malawi. Skala ma osobne liczby dla wody słodkiej i morskiej. Do dyskowców wybierz pH z dwoma zakresami.': 'This test is for seawater and Malawi cichlids. The chart has separate numbers for fresh and salt water. For discus choose the pH test with two ranges.',
+  'Zacznij od zakresu szerokiego. Dokładny ma sens tylko między 6,0 a 8,0, a przy niższym pH pokaże tylko pole <6.': 'Start with the wide range. The fine one is useful only between 6.0 and 8.0; at a lower pH it will show only the <6 field.',
+  'Omiń wydrukowaną liczbę.': 'Avoid the printed number.',
+  'poza skalą ({0})': 'off the scale ({0})',
+  'Wynik jest poza tym zakresem. Zrób test drugim wskaźnikiem, 4,5–9,0.': 'The result is outside this range. Repeat the test with the other indicator, 4.5–9.0.',
+  'Wynik jest poza skalą testu. Zmierz pH miernikiem.': 'The result is off the test scale. Measure pH with a meter.',
 });

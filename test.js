@@ -56,7 +56,7 @@ A.deepEqual(w('no3').cel,[0,20]);A.deepEqual(w('no3',{...x,glony:{on:true}}).cel
 {const Z=require('./testy.js'),t=k=>Z.LISTA.find(x=>x.id===k);A.equal(new Set(Z.LISTA.map(x=>x.id)).size,15);
 for(const x of Z.LISTA){A(!x.k||S.POLA.includes(x.k),x.id);A(/^https:\/\/zoolek\.pl\/.+\.pdf$/.test(Z.instrukcja(x)));A(!x.barwy||x.barwy.length===x.skala.length);A.equal(!!x.licz,x.kroki.some(k=>k[0]==='licz'),x.id);if(x.licz)A.deepEqual(x.kroki.filter(k=>k[0]==='licz').map(k=>k[3]),Object.keys(x.licz))}
 const w=(k,l,m=1)=>Object.fromEntries(t(k).wynik(l,m).map(q=>[q[1],Math.round(q[2]*100)/100]));A.deepEqual(w('ghkh',{a:3,b:8},.5),{KH:1.5,GH:4});A.deepEqual(w('camg',{a:12,b:6}),{Ca:30,Mg:18,GH:8.4});A.deepEqual(w('co2',{a:9}),{'CO₂':18});A.deepEqual(w('ca',{a:21}),{Ca:420});A.deepEqual(w('mg',{a:10,b:40}),{Mg:1200});
-A.equal(t('ph').skale[0][1].length,10);A.equal(t('ph').skale[1][1].length,11);A.deepEqual(Z.wartosci('0 0,1; 0,5'),[0,.1,.5]);A.equal(Z.wartosci('0 5 1'),null);A.equal(Z.wartosci('0 x 1'),null);
+for(const[i,a,b]of[[0,4.5,9],[1,6,8]]){const q=t('ph').skale[i];A.equal(q[1].length,12);A.equal(q[2].length,12);A.equal(q[1][1],a);A.equal(q[3].length,2);A.equal(q[1].at(i?-1:-2),b)}A.deepEqual(Z.wartosci('0 0,1; 0,5'),[0,.1,.5]);A.equal(Z.wartosci('0 5 1'),null);A.equal(Z.wartosci('0 x 1'),null);
 // kolory ze zdjęcia skali NH₃ w dziennym świetle, cień po prawej stronie
 const pola=[[219,216,85],[165,208,136],[167,214,177],[149,209,182],[135,199,182],[33,102,102],[4,51,61]],biele=[[232,238,237],[234,240,240],[234,240,240],[231,237,237],[216,223,222],[177,179,176]],o=(fiolka,bielF,x)=>Z.odczyt({pola,biele,fiolka,bielF,p3:true,...x});
 let r=o([2,145,112],biele[4]);A(r.poz>4&&r.poz<5&&r.pewnosc==='niska','między 5 a 7, niepewnie');A(r.od<=4&&r.do>=5);

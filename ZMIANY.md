@@ -2,6 +2,11 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 2.8.1 (27 grudnia 2026)
+
+- test pH ma pola i kolory z prawdziwej skali z zestawu, razem ze skrajnymi: <4 i 9,5< oraz <6 i 8<
+- skrajnego pola nie da się wpisać jako wyniku: aplikacja podpowiada drugi wskaźnik albo miernik
+
 ## 2.8 (27 grudnia 2026)
 
 - testy Zoolek Aquatest krok po kroku: 15 testów z rysunkami, dawkami i czasami z kart producenta; wejście z zakładki Pomiary

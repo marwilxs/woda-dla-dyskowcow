@@ -1,5 +1,5 @@
 // Testy Zoolek Aquatest: kroki z instrukcji producenta oraz odczyt koloru ze zdjęcia. Bez dostępu do strony, sprawdza to test.js.
-// Źródło kroków: karty na https://zoolek.pl/biblioteka/, sprawdzone 27.12.2026. Skala NH₃ pochodzi ze zdjęcia skali z zestawu.
+// Źródło kroków: karty na https://zoolek.pl/biblioteka/, sprawdzone 27.12.2026. Skale NH₃ i pH pochodzą ze zdjęć skal z zestawów.
 if (typeof Jezyk === 'undefined') Object.assign(globalThis, { Jezyk: require('./jezyk.js') }, { tl: require('./jezyk.js').tl }); // testy w Node
 const Testy = (() => {
   const PDF = 'https://zoolek.pl/wp-content/uploads/2021/';
@@ -9,7 +9,7 @@ const Testy = (() => {
   const GORA = tl('Trzymaj otwartą fiolkę około 2 cm nad białym papierem skali, patrz z góry w świetle dziennym i porównaj z polami.');
   const LUG = tl('Odczynnik 1 zawiera wodorotlenek sodu. Chroń oczy i skórę.');
   // kroki: ['woda', ml], ['krople', ile, odczynnik], ['proszek', odczynnik], ['czekaj', sekundy, ...], ['licz', odczynnik, do kiedy, licznik], ['czytaj', opis], ['opis', tekst]
-  // skala: wartości pól; bez niej użytkownik przepisuje liczby ze swojej skali. pewna = potwierdzona zdjęciem skali. k = pole w pomiarach.
+  // skala: wartości pól; skraj: napisy na pierwszym i ostatnim polu, gdy znaczą „poniżej” i „powyżej”; bez skali użytkownik przepisuje liczby ze swojej skali. pewna = potwierdzona zdjęciem skali. k = pole w pomiarach.
   const LISTA = [
     { id: 'nh3', znak: 'NH₃', n: tl('Amoniak i amon'), k: 'nh4', j: 'mg/l', zakres: '0–10', grupa: 0, pdf: '01/1050_aquatest_NH3',
       skala: [0, 1, 2, 3, 5, 7, 10], pewna: true, barwy: ['#e6e35a', '#a5df88', '#a4e3b9', '#8fdfc0', '#84dfca', '#1a8f92', '#0d5870'],
@@ -21,10 +21,10 @@ const Testy = (() => {
     { id: 'no3', znak: 'NO₃', n: tl('Azotany'), k: 'no3', j: 'mg/l', zakres: '0–150', grupa: 0, pdf: '01/1040_aquatest_NO3', gora: true,
       kroki: [PLUCZ, ['woda', 10], ['krople', 7, 1], ['czekaj', 15], ['proszek', 2], ['czekaj', 60, null, tl('Wytrząsaj energicznie przez minutę.')], ['krople', 7, 3], ['czekaj', 300], ['czytaj', GORA]],
       uw: tl('Wytrząsaj przez całą minutę. Do 40 mg/l producent uznaje wynik za nieszkodliwy dla ryb, ale plan dla dyskowców liczy się z niższym celem.') },
-    { id: 'ph', znak: 'pH', n: tl('Odczyn, dwa zakresy'), k: 'ph', j: '', zakres: '4,5–9,0', grupa: 0, pdf: '01/1020_aquatest_PHx2', koniec: '_instrukcja_uzytk_min.pdf',
-      skale: [[tl('Szeroki, 4,5–9,0'), co(4.5, 9, .5)], [tl('Dokładny, 6,0–8,0'), co(6, 8, .2)]],
+    { id: 'ph', znak: 'pH', n: tl('Odczyn, dwa zakresy'), k: 'ph', j: '', zakres: '4,5–9,0', grupa: 0, pdf: '01/1020_aquatest_PHx2', koniec: '_instrukcja_uzytk_min.pdf', gora: true, wpolu: true,
+      skale: [[tl('Szeroki, 4,5–9,0'), co(4, 9.5, .5), ['#ff5b81', '#ff9189', '#ffbc7b', '#ffd00b', '#ffdb00', '#fdee00', '#c1e25d', '#91d9a9', '#5fd6f7', '#66b7ff', '#9d7fdb', '#bd44b9'], ['<4', '9,5<']], [tl('Dokładny, 6,0–8,0'), co(5.8, 8, .2), ['#ffd300', '#ffee00', '#ffec00', '#f2ec2c', '#e4ed6c', '#cce799', '#b1e5b7', '#8bded4', '#63d6f1', '#02c9ff', '#00b1ff', '#0096f4'], ['<6', '8<']]],
       kroki: [PLUCZ, ['woda', 5], ['krople', 3, tl('z wybranym wskaźnikiem')], ['czytaj', tl('Porównaj w świetle dziennym z paskiem skali dla tego samego wskaźnika.')]],
-      uw: tl('Zacznij od zakresu szerokiego. Dokładny ma sens tylko między 6,0 a 8,0, a przy niższym pH pokaże swoje najniższe pole.') },
+      uw: tl('Zacznij od zakresu szerokiego. Dokładny ma sens tylko między 6,0 a 8,0, a przy niższym pH pokaże tylko pole <6.') },
     { id: 'ghkh', znak: 'GH-KH', n: tl('Twardość ogólna i węglanowa'), j: '°n', zakres: tl('1 kropla = 1°'), grupa: 0, pdf: '01/1010_aquatest_KH_GH',
       kroki: [PLUCZ, ['woda', 5], ['licz', 'KH', tl('barwa zmieni się z niebieskofioletowej na żółtozieloną'), 'a'], ['opis', tl('Umyj fiolkę i nabierz nową próbkę. Drugi pomiar rób odczynnikiem GH.')], ['licz', 'GH', tl('barwa zmieni się z różowej na zielonkawą'), 'b']],
       licz: { a: 'KH', b: 'GH' }, proba: true, wynik: (l, m) => [['kh', 'KH', l.a * m, '°n'], ['gh', 'GH', l.b * m, '°n']],
@@ -47,7 +47,7 @@ const Testy = (() => {
       uw: tl('Zmętnienie po odczynnikach 4 i 5 nie zmienia wyniku.') },
     { id: 'mn', znak: 'Mn', n: tl('Mangan'), j: 'mg/l', zakres: '0–1', grupa: 1, pdf: '02/1150_aquatest_Mn', koniec: '_instrukcja_001.pdf', komp: true,
       kroki: [PLUCZ, ['woda', 15, 2], ['proszek', 1], ['krople', 10, 2], ['krople', 10, 3], ['krople', 10, 4], ['czekaj', 300], ['czytaj', KOMP]], uw: tl('W akwarium roślinnym typowe jest około 0,1 mg/l.') },
-    { id: 'cu', znak: 'Cu', n: tl('Miedź'), j: 'mg/l', zakres: '0–2,5', grupa: 2, pdf: '01/1070_aquatest_Cu', gora: true,
+    { id: 'cu', znak: 'Cu', n: tl('Miedź'), j: 'mg/l', zakres: '0–2,5', grupa: 2, pdf: '01/1070_aquatest_Cu', gora: true, wpolu: true,
       kroki: [PLUCZ, ['woda', 10], ['krople', 10, 1], ['krople', 10, 2], ['czekaj', 600], ['czytaj', GORA]],
       uw: tl('Przydaje się przy leczeniu miedzią i przy wodzie z miedzianych rur. Za dużo miedzi jest trujące dla ryb.') },
     { id: 'ph79', znak: 'pH', n: tl('Odczyn 7,4–9,0'), k: 'ph', j: '', zakres: '7,4–9,0', grupa: 2, pdf: '01/1110_aquatest_PH_7_9', komp: true, skala: co(7.4, 9, .2),

@@ -1132,7 +1132,7 @@ Object.assign((typeof Jezyk === 'undefined' ? require('./jezyk.js') : Jezyk).slo
   'Odczynniki mają mieć temperaturę pokojową. Według producenta powyżej 0,3 mg/l trzeba wymienić znaczną część wody.': 'Reaktifler oda sıcaklığında olmalıdır. Üreticiye göre 0,3 mg/l üzerinde suyun büyük bir kısmı değiştirilmelidir.',
   'Azotany': 'Nitrat',
   'Wytrząsaj energicznie przez minutę.': 'Bir dakika boyunca kuvvetlice çalkalayın.',
-  'Wytrząsaj przez całą minutę. Do 40 mg/l producent uznaje wynik za nieszkodliwy dla ryb, ale plan dla dyskowców liczy się z niższym celem.': 'Tam bir dakika çalkalayın. Üretici 40 mg/l değerine kadar balıklar için zararsız kabul eder, ancak diskus planı daha düşük bir hedefle hesaplanır.',
+  'Wytrząsaj przez całą minutę. Azotyny NO₂ powyżej 0,5 mg/l mogą zawyżyć wynik. Do 40 mg/l producent uznaje wynik za nieszkodliwy dla ryb, ale plan dla dyskowców liczy się z niższym celem.': 'Tam bir dakika çalkalayın. 0,5 mg/l üzerindeki nitrit (NO₂) sonucu olduğundan yüksek gösterebilir. Üretici 40 mg/l değerine kadar balıklar için zararsız kabul eder, ancak diskus planı daha düşük bir hedefle hesaplanır.',
   'Odczyn, dwa zakresy': 'Asitlik, iki aralık',
   'Szeroki, 4,5–9,0': 'Geniş, 4,5–9,0',
   'Dokładny, 6,0–8,0': 'Hassas, 6,0–8,0',

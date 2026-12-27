@@ -10,6 +10,11 @@ Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych f
 - ostrzeżenia mniej pilne pokazują tytuł, a wyjaśnienie po dotknięciu; pilne są od razu rozwinięte
 - animacje i przejścia między ekranami; kto ma w systemie wyłączony ruch, ten ich nie zobaczy
 
+## 2.8.2 (27 grudnia 2026)
+
+- test NO₃ ma pola i kolory z prawdziwej skali z zestawu: 0, 2, 5, 10, 20, 50, 100 i 150 mg/l
+- przy teście NO₃ jest uwaga z ulotki: azotyny powyżej 0,5 mg/l mogą zawyżyć wynik
+
 ## 2.8.1 (27 grudnia 2026)
 
 - test pH ma pola i kolory z prawdziwej skali z zestawu, razem ze skrajnymi: <4 i 9,5< oraz <6 i 8<

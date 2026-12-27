@@ -1132,7 +1132,7 @@ Object.assign((typeof Jezyk === 'undefined' ? require('./jezyk.js') : Jezyk).slo
   'Odczynniki mają mieć temperaturę pokojową. Według producenta powyżej 0,3 mg/l trzeba wymienić znaczną część wody.': 'The reagents should be at room temperature. According to the manufacturer, above 0.3 mg/l a large part of the water must be changed.',
   'Azotany': 'Nitrate',
   'Wytrząsaj energicznie przez minutę.': 'Shake vigorously for one minute.',
-  'Wytrząsaj przez całą minutę. Do 40 mg/l producent uznaje wynik za nieszkodliwy dla ryb, ale plan dla dyskowców liczy się z niższym celem.': 'Shake for the full minute. The manufacturer considers up to 40 mg/l harmless to fish, but the discus plan uses a lower target.',
+  'Wytrząsaj przez całą minutę. Azotyny NO₂ powyżej 0,5 mg/l mogą zawyżyć wynik. Do 40 mg/l producent uznaje wynik za nieszkodliwy dla ryb, ale plan dla dyskowców liczy się z niższym celem.': 'Shake for the full minute. Nitrite (NO₂) above 0.5 mg/l can make the result read too high. The manufacturer considers up to 40 mg/l harmless to fish, but the discus plan uses a lower target.',
   'Odczyn, dwa zakresy': 'Acidity, two ranges',
   'Szeroki, 4,5–9,0': 'Wide, 4.5–9.0',
   'Dokładny, 6,0–8,0': 'Fine, 6.0–8.0',

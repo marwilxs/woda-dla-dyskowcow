@@ -2,6 +2,11 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 2.5.2 (27 grudnia 2026)
+
+- pole „NH₄ (amon)” nazywa się teraz „NH₃/NH₄ (amoniak i amon)”, także w ostrzeżeniach, wykresach i raporcie; obliczenia i zapisane wyniki są bez zmian
+- pod polami w Pomiarach i w pierwszym teście jest wyjaśnienie, że wynik testu z napisem NH₃ lub NH₄ wpisuje się wprost, a toksyczny NH₃ aplikacja liczy sama
+
 ## 2.5.1 (27 grudnia 2026)
 
 - przewodność rośnie w aplikacji także między pomiarami; dotąd po pominiętej podmianie zostawała na poziomie ostatniego wyniku

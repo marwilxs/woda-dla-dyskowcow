@@ -285,12 +285,12 @@ const Silnik = (() => {
   const HARMONOGRAM = { nh4: [30, 1], no2: [30, 1], no3: [7, 3.5], kh: [14, 7], ph: [7, 1], ec: [3.5, 1], temp: [1, 1], gh: [30, 14] };
   const harmonogram = (z, wpisy, teraz) => {
     const wiek = z.start ? (teraz - new Date(z.start + 'T12:00').getTime()) / DZIEN : null, doj = dojrzalosc(wpisy), o = ostatnie(wpisy);
-    const powod = PROFILE[z.profil]?.odlow ? tl('ryby z odłowu') : wiek !== null && wiek < 60 ? tl('akwarium ma mniej niż 60 dni') : doj.stan !== 'dojrzaly' ? tl('dojrzałość filtra niepotwierdzona (7 dni z NH₄ i NO₂ równym 0)') : null;
+    const powod = PROFILE[z.profil]?.odlow ? tl('ryby z odłowu') : wiek !== null && wiek < 60 ? tl('akwarium ma mniej niż 60 dni') : doj.stan !== 'dojrzaly' ? tl('dojrzałość filtra niepotwierdzona (7 dni z NH₃/NH₄ i NO₂ równym 0)') : null;
     const lista = Object.entries({ ...HARMONOGRAM, ...(z.glony?.on ? { po4: [GLONY.dni, GLONY.dni] } : {}) }).map(([k, d]) => {
       const co = d[powod ? 1 : 0], t = o[k]?.t ?? null, termin = t === null ? teraz : t + co * DZIEN;
       return { k, co, t, termin, pora: termin - teraz < DZIEN * 0.25 };
     });
-    return { czeste: !!powod, powod, niedojrzaly: powod === tl('dojrzałość filtra niepotwierdzona (7 dni z NH₄ i NO₂ równym 0)'), lista };
+    return { czeste: !!powod, powod, niedojrzaly: powod === tl('dojrzałość filtra niepotwierdzona (7 dni z NH₃/NH₄ i NO₂ równym 0)'), lista };
   };
 
   // ── Plan podmian ──────────────────────────────────────────
@@ -324,10 +324,10 @@ const Silnik = (() => {
     const V = litry(z), c = cele(z), o = ostatnie(wpisy), kar = karmienie(z);
     const swieze = (k, d) => o[k] && teraz - o[k].t <= d * DZIEN ? o[k].v : null;
     const ph = o.ph?.v ?? null, nh4 = swieze('nh4', 7), no2 = swieze('no2', 7), t = o.temp?.v ?? c.temp;
-    // Kwaśna woda i niepewny NH₄: duża podmiana podniosłaby pH i uwolniła NH₃
+    // Kwaśna woda i niepewny NH₃/NH₄: duża podmiana podniosłaby pH i uwolniła NH₃
     const kwas = jest(ph) && ph < 6.5 && !c.p.odlow && (nh4 === null || nh4 > NH4_ZERO)
-      ? nh4 === null ? tl('Woda jest kwaśna, a nie ma świeżego pomiaru NH₄. Duża podmiana mogłaby podnieść pH i uwolnić toksyczny amoniak.')
-        : tl('W kwaśnej wodzie jest NH₄. Duża podmiana mogłaby podnieść pH i uwolnić toksyczny amoniak.') : null;
+      ? nh4 === null ? tl('Woda jest kwaśna, a nie ma świeżego pomiaru NH₃/NH₄. Duża podmiana mogłaby podnieść pH i uwolnić toksyczny amoniak.')
+        : tl('W kwaśnej wodzie jest NH₃/NH₄. Duża podmiana mogłaby podnieść pH i uwolnić toksyczny amoniak.') : null;
     const nh3 = jest(nh4) && jest(ph) ? nh4 * udzialNH3(ph, t) : null;
     const alarm = (jest(nh4) && nh4 >= 1) || (jest(nh3) && nh3 >= 0.02) || (jest(no2) && no2 > NO2_ZERO);
     // Bezpieczeństwo ryb ma pierwszeństwo: przy alarmie przełącznik glonów nie wpływa na plan
@@ -442,15 +442,15 @@ const Silnik = (() => {
     const ph = o.ph?.v, nh4 = o.nh4?.v, odlow = c.p.odlow;
     if (o.no2 && o.no2.v > NO2_ZERO) dod('alarm', tl`Azotyny ${f1(o.no2.v, 2)} mg/l`, tl`Zmniejsz karmienie, podmieniaj codziennie i testuj co dzień. Szybki oddech lub łapanie powietrza to objawy zatrucia.${(o.cl?.v ?? 0) < 20 ? tl(' W wodzie z RO brakuje chlorków, które osłaniają skrzela, więc ryzyko jest większe.') : ''}`);
     if (jest(p.nh3) && p.nh3 >= 0.02) dod('alarm', tl`Toksyczny amoniak ${f1(p.nh3, 3)} mg/l`, tl('Przerwij karmienie na dzień, podmień wodę o takim samym lub niższym pH i zwiększ napowietrzanie.'));
-    else if (nh4 >= 1) dod('alarm', `NH₄ ${f1(nh4, 2)} mg/l`, tl`Filtr nie nadąża.${ph < 7 ? tl(' Przy tym pH amoniak jest mało toksyczny, ale stanie się groźny, gdy pH wzrośnie.') : ''} Ogranicz karmienie i podmieniaj małymi porcjami.`);
-    if (p.kwas) dod('alarm', tl('Nie podnoś teraz pH'), tl`${p.kwas} ${jest(nh4) && p.kwasNh4 ? tl`Przy pH 7 z tego NH₄ byłoby ${f1(nh4 * udzialNH3(7, c.temp), 3)} mg/l NH₃.` : tl('Zmierz NH₄, zanim użyjesz sody, preparatu pH+ albo kranówki.')} Do małych podmian najlepsza jest sól mineralna bez KH.`);
+    else if (nh4 >= 1) dod('alarm', `NH₃/NH₄ ${f1(nh4, 2)} mg/l`, tl`Filtr nie nadąża.${ph < 7 ? tl(' Przy tym pH amoniak jest mało toksyczny, ale stanie się groźny, gdy pH wzrośnie.') : ''} Ogranicz karmienie i podmieniaj małymi porcjami.`);
+    if (p.kwas) dod('alarm', tl('Nie podnoś teraz pH'), tl`${p.kwas} ${jest(nh4) && p.kwasNh4 ? tl`Przy pH 7 z tej ilości byłoby ${f1(nh4 * udzialNH3(7, c.temp), 3)} mg/l toksycznego NH₃.` : tl('Zmierz NH₃/NH₄, zanim użyjesz sody, preparatu pH+ albo kranówki.')} Do małych podmian najlepsza jest sól mineralna bez KH.`);
     const dp = o.ph?.poprz; if (dp && o.ph.t - dp.t <= 1.5 * DZIEN && Math.abs(o.ph.v - dp.v) >= 0.5) dod('alarm', tl`pH zmieniło się o ${f1(Math.abs(o.ph.v - dp.v))} w ciągu doby`, tl('Sprawdź KH i nie rób kolejnych zmian, dopóki pH się nie ustabilizuje.'));
     if (o.temp && ocena('temp', o.temp.v, z) === 'alarm') dod('alarm', tl`Temperatura ${f1(o.temp.v)}°C`, tl('Bezpieczny zakres w aplikacji to 27–32°C. Zmieniaj ją powoli i sprawdź grzałkę.'));
     if (jest(p.C) && p.C > c.no3Ryb) dod(p.C > 2 * c.no3Ryb ? 'alarm' : 'uwaga', tl`Azotany około ${f1(p.C, 0)} mg/l, limit ${f1(c.no3Ryb, 0)}`, tl('Plan podmian sprowadza je stopniowo. Odsysaj resztki przy każdej podmianie.'));
     const nitr = p.g ?? p.gKarm, zuzycie = 0.09 * nitr;
     if (!odlow && o.kh && c.p.kh[0] > 0) {
       const dni = (o.kh.v - 1) / zuzycie;
-      if (o.kh.v < 1) dod('uwaga', tl`KH ${f1(o.kh.v)}: brak bufora`, tl('pH może nagle spaść, a filtr zwalnia. KH podnoś małymi krokami i dopiero, gdy NH₄ wynosi 0.'));
+      if (o.kh.v < 1) dod('uwaga', tl`KH ${f1(o.kh.v)}: brak bufora`, tl('pH może nagle spaść, a filtr zwalnia. KH podnoś małymi krokami i dopiero, gdy NH₃/NH₄ wynosi 0.'));
       else if (zuzycie > 0 && dni < p.n) dod('uwaga', tl`KH spadnie poniżej 1 za około ${f1(Math.max(1, dni), 0)} dni`, tl`Filtr zużywa około ${f1(zuzycie)} °dKH dziennie${p.g === null ? tl(' według karmienia') : ''}. Podmieniaj częściej albo daj więcej KH w wodzie do podmiany.`);
     }
     const eo = o.ec?.poprz; if (eo && o.ec.t - eo.t <= 4 * DZIEN && Math.abs(o.ec.v / eo.v - 1) > 0.25) dod('uwaga', tl`Przewodność skoczyła z ${f1(eo.v, 0)} na ${f1(o.ec.v, 0)} µS/cm`, tl('Dla ryb ważniejsza jest stabilność niż sama liczba. Następne zmiany rozłóż na kilka dni.'));
@@ -490,7 +490,7 @@ const Silnik = (() => {
     if (g.moc === 'mocne') dod('zrob', tl('Przyciemnij lampę'), tl('Glony rosną wolniej przy słabszym świetle. Zmniejszaj moc stopniowo.'));
     if (g.slonce) dod('zrob', tl('Zasłoń akwarium od słońca'), tl('Słońce z okna dokłada godziny światła, których lampa nie pokazuje.'));
 
-    if (p.glonyStop) dod('info', tl('Plan podmian na razie pomija glony'), tl`Najpierw bezpieczeństwo ryb: ${p.kwas ? tl('woda jest kwaśna i trzeba wyjaśnić NH₄') : tl('NH₄ albo NO₂ są za wysokie')}. Zajmij się ostrzeżeniami, a cele dla glonów wrócą same. Nie czyść teraz filtra z powodu glonów.`);
+    if (p.glonyStop) dod('info', tl('Plan podmian na razie pomija glony'), tl`Najpierw bezpieczeństwo ryb: ${p.kwas ? tl('woda jest kwaśna i trzeba wyjaśnić NH₃/NH₄') : tl('NH₃/NH₄ albo NO₂ są za wysokie')}. Zajmij się ostrzeżeniami, a cele dla glonów wrócą same. Nie czyść teraz filtra z powodu glonów.`);
     else {
       if (!o.po4) dod('zrob', tl('Zmierz PO₄'), tl`Cel to najwyżej ${f1(c.po4, 2)} mg/l. Mierz raz w tygodniu, przed podmianą.`);
       else if (p.po4Nierealne) dod('info', tl`Podmiany nie utrzymają PO₄ poniżej ${f1(c.po4, 2)} mg/l`, p.Pin >= c.po4 ? tl`Nowa woda ma już około ${f1(p.Pin, 2)} mg/l. Daj w niej więcej RO.` : tl`Fosforany rosną o około ${f1(p.gP, 2)} mg/l dziennie, więc plan ich nie goni. Więcej dadzą krótsze światło i odsysanie resztek.`);

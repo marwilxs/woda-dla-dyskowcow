@@ -2,6 +2,13 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 2.8.3 (27 grudnia 2026)
+
+- test NO₂ ma pola i kolory z prawdziwej skali z zestawu: 0, 0,025, 0,05, 0,1, 0,2, 0,5, 0,75, 1 i 1,5 mg/l
+- wyniki NO₂ mają trzy miejsca po przecinku, więc 0,025 nie zamienia się w 0,03
+- kółka na zdjęciu skali NO₂ uwzględniają zagięcie kartonika, za którym odstęp między polami jest większy
+- poprawka: po wejściu prosto na stronę testu z linku nie znika już przycisk „Wpisz do pomiarów”
+
 ## 2.8.2 (27 grudnia 2026)
 
 - test NO₃ ma pola i kolory z prawdziwej skali z zestawu: 0, 2, 5, 10, 20, 50, 100 i 150 mg/l

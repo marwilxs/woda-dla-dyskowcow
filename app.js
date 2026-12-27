@@ -9,7 +9,7 @@ const dzien0 = t => { const d = new Date(t); return new Date(d.getFullYear(), d.
 const roznica = t => Math.round((dzien0(t) - dzien0(Date.now())) / D);
 const kiedy = t => { const r = roznica(t); return r === 0 ? tl('dziś') : r === 1 ? tl('jutro') : r === -1 ? tl('wczoraj') : r < 0 ? tl`${-r} dni temu` : tl`za ${r} dni`; };
 const dataKr = t => new Date(t).toLocaleString(Jezyk.lokale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const NAZWY = { nh4: ['NH₃/NH₄', 'mg/l', 2], no2: ['NO₂', 'mg/l', 2], no3: ['NO₃', 'mg/l', 0], kh: ['KH', '°dKH', 1], ph: ['pH', '', 1], ec: [tl('Przewodność'), 'µS/cm', 0], temp: [tl('Temperatura'), '°C', 1], gh: ['GH', '°dGH', 1], cl: [tl('Chlorki'), 'mg/l', 0], po4: ['PO₄', 'mg/l', 2], glony: [tl('Glony'), tl('ocena 0–3'), 0] };
+const NAZWY = { nh4: ['NH₃/NH₄', 'mg/l', 2], no2: ['NO₂', 'mg/l', 3], no3: ['NO₃', 'mg/l', 0], kh: ['KH', '°dKH', 1], ph: ['pH', '', 1], ec: [tl('Przewodność'), 'µS/cm', 0], temp: [tl('Temperatura'), '°C', 1], gh: ['GH', '°dGH', 1], cl: [tl('Chlorki'), 'mg/l', 0], po4: ['PO₄', 'mg/l', 2], glony: [tl('Glony'), tl('ocena 0–3'), 0] };
 const POZ = { alarm: tl('Pilne'), uwaga: tl('Uwaga'), info: tl('Warto wiedzieć') };
 
 // ── Stan i zapis ────────────────────────────────────────────
@@ -661,7 +661,7 @@ function opisEC(p, o, par, W, t) {
 }
 // Dopisek „teraz około…” przy wyniku testu, gdy od testu wartość wyraźnie się zmieniła
 const PROG = { ec: 5, no3: 1, nh4: 0.05, no2: 0.01, kh: 0.1, ph: 0.1 };
-const szacunek = (p, o, k) => (k === 'ph' && p.phPoPodmianie ? tl(', po podmianie zmierz ponownie') : o[k] && k in PROG && Math.abs(p.sz[k] - o[k].v) >= PROG[k] ? tl`, teraz około ${f(p.sz[k], NAZWY[k][2])}` : '');
+const szacunek = (p, o, k) => (k === 'ph' && p.phPoPodmianie ? tl(', po podmianie zmierz ponownie') : o[k] && k in PROG && Math.abs(p.sz[k] - o[k].v) >= PROG[k] ? tl`, teraz około ${f(p.sz[k], Math.min(2, NAZWY[k][2]))}` : '');
 function rDzis() {
   rMiejsce();
   const a = z(), W = wp(), t = Date.now(), p = S.plan(a, W, t), pr = S.przepis(p.zw, p.l), c = S.cele(p.zef), par = S.parowanie(a, W), h = S.harmonogram(a, W, t), o = S.ostatnie(W), os = S.ostrzezenia(a, W, t), kar = S.karmienie(a), fi = S.filtracja(a), doj = S.dojrzalosc(W);
@@ -707,7 +707,7 @@ function rDni(a, W) {
   const chwile = Array.from({ length: 14 }, (_, i) => ({ od: dnia(i) - 6e4, t: i ? dnia(i - 1) : t0 })).filter(q => q.t > pocz);
   $('#dni').hidden = !chwile.length; if (!chwile.length) return;
   const l = S.dni(a, W, chwile.map(q => q.t));
-  $('#dni').innerHTML = tl`<div><h2>Dzień po dniu</h2><p><b>Pogrubione</b> to Twoje testy. Reszta to szacunek przeliczany codziennie o 0:01: z pokarmu przybywa związków azotu i przewodności, a pH spada.</p><div class="scroll"><table class="dni"><thead><tr><th>Dzień</th>${KOL.map(k => `<th>${k === 'ec' ? 'µS/cm' : NAZWY[k][0]}</th>`).join('')}<th>Podmiana</th><th>Pokarm</th><th>Dyskowce</th></tr></thead><tbody>${l.map((d, i) => { const { od, t } = chwile[i], pod = W.filter(w => w.typ === 'podmiana' && w.t >= od && w.t < t + 1).reduce((s, w) => s + (w.l || 0), 0); return `<tr><th scope="row">${i ? esc(new Date(od).toLocaleDateString(Jezyk.lokale, { day: 'numeric', month: 'short' })) : tl('dziś')}</th>${KOL.map(k => { const q = d.o[k]; return `<td>${!q ? '–' : q.t >= od ? `<b>${f(q.v, NAZWY[k][2])}</b>` : `<span class="szac">≈ ${f(d.sz[k], NAZWY[k][2])}</span>`}</td>`; }).join('')}<td>${pod ? `${f(pod)} l` : ''}</td><td>${f(d.g, 0)} g</td><td>${f(d.ile, 0)}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+  $('#dni').innerHTML = tl`<div><h2>Dzień po dniu</h2><p><b>Pogrubione</b> to Twoje testy. Reszta to szacunek przeliczany codziennie o 0:01: z pokarmu przybywa związków azotu i przewodności, a pH spada.</p><div class="scroll"><table class="dni"><thead><tr><th>Dzień</th>${KOL.map(k => `<th>${k === 'ec' ? 'µS/cm' : NAZWY[k][0]}</th>`).join('')}<th>Podmiana</th><th>Pokarm</th><th>Dyskowce</th></tr></thead><tbody>${l.map((d, i) => { const { od, t } = chwile[i], pod = W.filter(w => w.typ === 'podmiana' && w.t >= od && w.t < t + 1).reduce((s, w) => s + (w.l || 0), 0); return `<tr><th scope="row">${i ? esc(new Date(od).toLocaleDateString(Jezyk.lokale, { day: 'numeric', month: 'short' })) : tl('dziś')}</th>${KOL.map(k => { const q = d.o[k]; return `<td>${!q ? '–' : q.t >= od ? `<b>${f(q.v, NAZWY[k][2])}</b>` : `<span class="szac">≈ ${f(d.sz[k], Math.min(2, NAZWY[k][2]))}</span>`}</td>`; }).join('')}<td>${pod ? `${f(pod)} l` : ''}</td><td>${f(d.g, 0)} g</td><td>${f(d.ile, 0)}</td></tr>`; }).join('')}</tbody></table></div></div>`;
 }
 function rPrzepis() {
   const a = z(), p = S.plan(a, wp(), Date.now()), il = liczba($('#ile-l')?.value) || p.l, w = S.przepis(p.zw, il), o = S.ostatnie(wp()), x = Math.min(1, il / p.V), po = S.jest(p.EC) && S.jest(w.ec) ? S.poPodmianie(p.EC, w.ec, x) : null;

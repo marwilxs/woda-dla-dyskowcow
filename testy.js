@@ -1,5 +1,5 @@
 // Testy Zoolek Aquatest: kroki z instrukcji producenta oraz odczyt koloru ze zdjęcia. Bez dostępu do strony, sprawdza to test.js.
-// Źródło kroków: karty na https://zoolek.pl/biblioteka/, sprawdzone 27.12.2026. Skale NH₃, NO₃ i pH pochodzą ze zdjęć skal z zestawów.
+// Źródło kroków: karty na https://zoolek.pl/biblioteka/, sprawdzone 27.12.2026. Skale NH₃, NO₂, NO₃ i pH pochodzą ze zdjęć skal z zestawów.
 if (typeof Jezyk === 'undefined') Object.assign(globalThis, { Jezyk: require('./jezyk.js') }, { tl: require('./jezyk.js').tl }); // testy w Node
 const Testy = (() => {
   const PDF = 'https://zoolek.pl/wp-content/uploads/2021/';
@@ -9,6 +9,7 @@ const Testy = (() => {
   const GORA = tl('Trzymaj otwartą fiolkę około 2 cm nad białym papierem skali, patrz z góry w świetle dziennym i porównaj z polami.');
   const LUG = tl('Odczynnik 1 zawiera wodorotlenek sodu. Chroń oczy i skórę.');
   // kroki: ['woda', ml], ['krople', ile, odczynnik], ['proszek', odczynnik], ['czekaj', sekundy, ...], ['licz', odczynnik, do kiedy, licznik], ['czytaj', opis], ['opis', tekst]
+  // uklad: położenie pól między pierwszym (0) a ostatnim (1), gdy odstępy na wydruku nie są równe.
   // skala: wartości pól; skraj: napisy na pierwszym i ostatnim polu, gdy znaczą „poniżej” i „powyżej”; bez skali użytkownik przepisuje liczby ze swojej skali. pewna = potwierdzona zdjęciem skali. k = pole w pomiarach.
   const LISTA = [
     { id: 'nh3', znak: 'NH₃', n: tl('Amoniak i amon'), k: 'nh4', j: 'mg/l', zakres: '0–10', grupa: 0, pdf: '01/1050_aquatest_NH3',
@@ -16,6 +17,7 @@ const Testy = (() => {
       kroki: [PLUCZ, ['woda', 5], ['krople', 10, 1], ['krople', 7, 2], ['krople', 7, 3], ['czekaj', 300, 900], ['czytaj', tl('Patrz przez fiolkę w świetle dziennym i porównaj wodę z polami skali.')]],
       uw: tl('Pięć minut wystarcza tylko powyżej 25°C, w chłodniejszym pokoju odczekaj 15 minut. Test pokazuje sumę NH₃ i NH₄, a toksyczny NH₃ aplikacja policzy z pH i temperatury.') },
     { id: 'no2', znak: 'NO₂', n: tl('Azotyny'), k: 'no2', j: 'mg/l', zakres: '0–1,5', grupa: 0, pdf: '01/1030_aquatest_NO2', gora: true,
+      skala: [0, .025, .05, .1, .2, .5, .75, 1, 1.5], pewna: true, uklad: [0, .122, .243, .363, .482, .637, .757, .878, 1], barwy: ['#fbe864', '#f8c575', '#f4a87c', '#f38d83', '#f77087', '#f55482', '#f43383', '#e50085', '#d6007d'],
       kroki: [PLUCZ, ['woda', 5], ['krople', 7, 1], ['czekaj', 15], ['krople', 7, 2], ['czekaj', 300], ['czytaj', GORA]],
       uw: tl('Odczynniki mają mieć temperaturę pokojową. Według producenta powyżej 0,3 mg/l trzeba wymienić znaczną część wody.') },
     { id: 'no3', znak: 'NO₃', n: tl('Azotany'), k: 'no3', j: 'mg/l', zakres: '0–150', grupa: 0, pdf: '01/1040_aquatest_NO3', gora: true,

@@ -52,11 +52,12 @@ const EkranTestow = ({ $, esc, f, liczba, pam, info, wpisz, mozna }) => {
     <div class="t-foto"><p><b>${tl('Nie masz pewności? Zrób zdjęcie.')}</b> ${t.komp ? tl('Połóż skalę płasko, próbkę z odczynnikiem postaw na białym polu i fotografuj pionowo z góry.') : t.gora ? tl('Połóż skalę płasko, trzymaj otwartą fiolkę nad jej białym papierem i fotografuj pionowo z góry.') : tl('Połóż skalę płasko, fiolkę postaw na białym papierze skali, obok pól.')} ${tl('W kadrze mają być wszystkie pola. Światło dzienne, bez lampy akwariowej, cienia i odblasków.')}</p><div class="rzad"><label class="guz t-plik">${tl('Zrób zdjęcie')}<input type="file" accept="image/*" capture="environment"></label><label class="guz obrys t-plik">${tl('Wczytaj zdjęcie')}<input type="file" accept="image/*"></label></div><p class="maly2">${tl('Zdjęcie zostaje na Twoim urządzeniu.')}</p><div id="t-obraz"></div><div id="t-ocena" aria-live="polite"></div></div>` : ''}${pole()}`;
     foto = null;
   }
-  const pole = () => tl`<div class="t-zapis"><label for="t-w">Twój wynik <small>${t.j}</small><input id="t-w" inputmode="decimal"></label>${mozna() ? tl('<button class="g" data-t="wpisz">Wpisz do pomiarów</button>') : ''}</div>${['nh4', 'no2', 'no3'].includes(t.k) ? tl('<p class="maly2">Gdy wahasz się między dwoma polami, wpisz wyższe. To bezpieczniejsze dla ryb.</p>') : ''}`;
+  const zapis = () => `<div class="t-moz"${mozna() ? '' : ' hidden'}>${tl('<button class="g" data-t="wpisz">Wpisz do pomiarów</button>')}</div>`; // akwarium może się wczytać później niż ekran
+  const pole = () => tl`<div class="t-zapis"><label for="t-w">Twój wynik <small>${t.j}</small><input id="t-w" inputmode="decimal"></label>${zapis()}</div>${['nh4', 'no2', 'no3'].includes(t.k) ? tl('<p class="maly2">Gdy wahasz się między dwoma polami, wpisz wyższe. To bezpieczniejsze dla ryb.</p>') : ''}`;
   const kropli = () => (Object.keys(t.licz).every(k => kr[k]) || (t.proba && (kr.a || kr.b)) ? t.wynik({ a: kr.a || 0, b: kr.b || 0 }, mnoz).filter(([k]) => !t.proba || kr[k === 'kh' ? 'a' : 'b']) : []);
   function wynikKropli() {
     const w = kropli(), zle = w.some(x => x[2] < 0);
-    $('#t-wyn').innerHTML = zle ? tl('<p class="alarm">Z tych liczb wychodzi wynik ujemny. Sprawdź, czy pomiary nie są zamienione.</p>') : w.length ? `<ul class="t-liczby">${w.map(([, n, v, j]) => `<li><b>${f(v)}</b> ${j} ${n}</li>`).join('')}</ul>${mozna() ? tl('<button class="g" data-t="wpisz">Wpisz do pomiarów</button>') : ''}` : tl('<p>Licz krople przyciskami powyżej, a wynik pojawi się tutaj.</p>');
+    $('#t-wyn').innerHTML = zle ? tl('<p class="alarm">Z tych liczb wychodzi wynik ujemny. Sprawdź, czy pomiary nie są zamienione.</p>') : w.length ? `<ul class="t-liczby">${w.map(([, n, v, j]) => `<li><b>${f(v)}</b> ${j} ${n}</li>`).join('')}</ul>${zapis()}` : tl('<p>Licz krople przyciskami powyżej, a wynik pojawi się tutaj.</p>');
   }
 
   // ── Zdjęcie ───────────────────────────────────────────────
@@ -70,8 +71,8 @@ const EkranTestow = ({ $, esc, f, liczba, pam, info, wpisz, mozna }) => {
     znaczniki(); o.scrollIntoView({ block: 'start' });
   }
   const POLECENIA = () => [tl`Dotknij środka pierwszego pola skali (${napis(0)}).` + (t.wpolu ? ' ' + tl('Omiń wydrukowaną liczbę.') : ''), tl`Dotknij środka ostatniego pola skali (${napis(skala.length - 1)}).` + (t.wpolu ? ' ' + tl('Omiń wydrukowaną liczbę.') : ''), tl('Dotknij wody w fiolce, z dala od odblasków i napisów.'), tl('Kółka mają leżeć na środkach pól, a F na wodzie w fiolce. Możesz je przesunąć palcem.')];
-  // punkty: 0 = pierwsze pole, 1 = ostatnie, 2 = fiolka; pola pośrednie leżą w równych odstępach, chyba że ktoś je przesunie
-  const miejsce = i => foto.wlasne[i] || [0, 1].map(k => foto.pkt[0][k] + ((foto.pkt[1][k] - foto.pkt[0][k]) * i) / (skala.length - 1));
+  // punkty: 0 = pierwsze pole, 1 = ostatnie, 2 = fiolka; pola pośrednie leżą w równych odstępach albo według układu z karty testu, chyba że ktoś je przesunie
+  const miejsce = i => foto.wlasne[i] || [0, 1].map(k => foto.pkt[0][k] + (foto.pkt[1][k] - foto.pkt[0][k]) * (t.uklad?.[i] ?? i / (skala.length - 1)));
   function znaczniki() {
     const { c, pkt } = foto, n = skala.length, kadr = $('.t-kadr'); $('.t-pol').textContent = POLECENIA()[pkt.length];
     kadr.querySelectorAll('button').forEach(b => b.remove()); kadr.classList.toggle('gotowe', pkt.length > 2);
@@ -140,7 +141,7 @@ const EkranTestow = ({ $, esc, f, liczba, pam, info, wpisz, mozna }) => {
     if (a === 'wpisz') {
       const w = t.licz ? kropli() : [[t.k, t.znak, liczba($('#t-w').value), t.j]];
       if (w.some(x => x[2] === null)) { info(tl('Wpisz albo wybierz wynik.')); return $('#t-w').focus(); }
-      wpisz(Object.fromEntries(w.filter(x => x[0]).map(x => [x[0], Math.round(x[2] * 100) / 100])), w.filter(x => !x[0]).map(x => `${x[1]} ${f(x[2], 2)} ${x[3]}`).join(', '));
+      wpisz(Object.fromEntries(w.filter(x => x[0]).map(x => [x[0], Math.round(x[2] * 1000) / 1000])), w.filter(x => !x[0]).map(x => `${x[1]} ${f(x[2], 2)} ${x[3]}`).join(', '));
     }
   });
   box.addEventListener('change', e => {
@@ -150,7 +151,7 @@ const EkranTestow = ({ $, esc, f, liczba, pam, info, wpisz, mozna }) => {
   });
   let bylo;
   return () => { // odświeżenie danych w tle nie kasuje rozpoczętego testu
-    const id = location.hash.split('/')[1] || ''; if (id === bylo) return; const pierwszy = bylo === undefined; bylo = id;
+    const id = location.hash.split('/')[1] || ''; if (id === bylo) { for (const e of box.querySelectorAll('.t-moz')) e.hidden = !mozna(); return; } const pierwszy = bylo === undefined; bylo = id;
     t = Testy.LISTA.find(x => x.id === id) || null; kr = {}; mnoz = 1; nrSkali = 0; foto = null; if (t) strona(); else box.innerHTML = lista(); if (!pierwszy) scrollTo(0, 0);
   };
 };

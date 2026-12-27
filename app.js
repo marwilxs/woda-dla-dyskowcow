@@ -644,13 +644,9 @@ function opisEC(p, o, par, W, t) {
 }
 // Dopisek „teraz około…” przy wyniku testu, gdy od testu wartość wyraźnie się zmieniła
 const PROG = { ec: 5, no3: 1, nh4: 0.05, no2: 0.01, kh: 0.1, ph: 0.1 };
-<<<<<<< HEAD
-const szacunek = (p, o, k) => (k === 'ph' && p.phPoPodmianie ? tl(', po podmianie zmierz ponownie') : o[k] && k in PROG && Math.abs(p.sz[k] - o[k].v) >= PROG[k] ? tl`, teraz około ${f(p.sz[k], NAZWY[k][2])}` : '');
+const szacunek = (p, o, k) => (k === 'ph' && p.phPoPodmianie ? tl(', po podmianie zmierz ponownie') : o[k] && k in PROG && Math.abs(p.sz[k] - o[k].v) >= PROG[k] ? tl`, teraz około ${f(p.sz[k], Math.min(2, NAZWY[k][2]))}` : '');
 // Ostrzeżenie: znak i tytuł od razu, wyjaśnienie po dotknięciu; pilne są rozwinięte
 const ostrzezenie = (kl, znak, nazwa, x) => `<li><details${kl === 'alarm' ? ' open' : ''}><summary><span class="zn ${kl}">${G.ik(znak)}</span><span><span class="poz ${kl}">${nazwa}</span><h3>${esc(x.tytul)}</h3></span></summary><p>${esc(x.tresc)}</p></details></li>`;
-=======
-const szacunek = (p, o, k) => (k === 'ph' && p.phPoPodmianie ? tl(', po podmianie zmierz ponownie') : o[k] && k in PROG && Math.abs(p.sz[k] - o[k].v) >= PROG[k] ? tl`, teraz około ${f(p.sz[k], Math.min(2, NAZWY[k][2]))}` : '');
->>>>>>> origin/main
 function rDzis() {
   rMiejsce();
   const a = z(), W = wp(), t = Date.now(), p = S.plan(a, W, t), pr = S.przepis(p.zw, p.l), c = S.cele(p.zef), par = S.parowanie(a, W), h = S.harmonogram(a, W, t), o = S.ostatnie(W), os = S.ostrzezenia(a, W, t), kar = S.karmienie(a), fi = S.filtracja(a), doj = S.dojrzalosc(W);

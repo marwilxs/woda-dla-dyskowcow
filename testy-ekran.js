@@ -28,13 +28,14 @@ const EkranTestow = ({ $, esc, f, liczba, pam, info, wpisz, mozna }) => {
     licz: ([, nr, co]) => tl`Dodawaj odczynnik ${nr} po jednej kropli, mieszaj po każdej i licz, aż ${co}.`,
     czytaj: k => k[1], opis: k => k[1],
   };
-  const krok = (k, i) => `<li><svg viewBox="0 0 120 88" aria-hidden="true">${RYS[k[0]](k)}</svg><div><b class="t-lp">${i + 1}</b><p>${OPIS[k[0]](k)}</p>${k[0] === 'czekaj' ? `<div class="rzad">${[k[1], k[2]].filter(Boolean).map(s => `<button class="maly" data-t="stoper" data-s="${s}">${tl`Odmierz ${minuty(s)}`}</button>`).join('')}</div>` : ''}${k[0] === 'licz' ? licznik(k[3]) : ''}</div></li>`;
+  const krok = (k, i) => `<li><svg viewBox="0 0 120 88" aria-hidden="true">${RYS[k[0]](k)}</svg><div><b class="t-lp">${i + 1}</b><p>${OPIS[k[0]](k)}</p>${k[0] === 'czekaj' ? `<div class="rzad">${[k[1], k[2]].filter(Boolean).map(s => `<button class="maly" data-t="stoper" data-s="${s}">${tl`Odmierz ${minuty(s)}`}</button>`).join('')}</div>` : ''}${k[0] === 'licz' ? wzorzec(k[4]) + licznik(k[3]) : ''}</div></li>`;
+  const wzorzec = b => (b ? `<div class="t-wzor" role="img" aria-label="${tl('Zmiana barwy z wzorca w zestawie: od koloru po lewej do koloru po prawej')}" style="background:linear-gradient(90deg,${b[0]},${b[1]} 44%,${b[2]} 52%,${b[3]} 60%,${b[4]})"><span>${tl('Dodawaj dalej')}</span><span>${tl('Koniec')}</span></div>` : '');
   const licznik = k => tl`<div class="t-licz"><button data-t="kr" data-k="${k}" data-d="-1" aria-label="Odejmij kroplę">−</button><output id="t-kr-${k}">${kr[k] || 0}</output><button class="g" data-t="kr" data-k="${k}" data-d="1">Kropla</button></div>`;
 
   // ── Lista i strona testu ──────────────────────────────────
   const lista = () => tl`<h2>Testy Zoolek Aquatest</h2><p>Wybierz test. Poprowadzę Cię krok po kroku, odmierzę czas i pomogę odczytać kolor ze zdjęcia.</p>${Testy.GRUPY.map((g, i) => `<h3 class="t-gr">${g}</h3><div class="t-lista">${Testy.LISTA.filter(x => x.grupa === i).map(x => `<a href="#testy/${x.id}"><b>${x.znak}</b><span>${x.n}</span><small>${Jezyk.kod === 'en' ? x.zakres.replace(/(\d),(\d)/g, '$1.$2') : x.zakres}${/^\d[\d,–]*$/.test(x.zakres) ? ` ${x.j}` : ''}</small></a>`).join('')}</div>`).join('')}`;
   function strona() {
-    box.innerHTML = tl`<p><a href="#testy">Wszystkie testy</a></p><div class="t-tyt"><b>${t.znak}</b><h2>${t.n}</h2></div><ol class="t-kroki">${t.kroki.map(krok).join('')}</ol><p class="t-uw">${t.uw}</p><div id="t-odczyt"></div><p class="maly2"><a href="${Testy.instrukcja(t)}" target="_blank" rel="noopener">Instrukcja producenta (PDF)</a>. Jeśli ulotka z Twojego pudełka podaje inne dawki, trzymaj się ulotki.</p>`;
+    box.innerHTML = tl`<p><a href="#testy">Wszystkie testy</a></p><div class="t-tyt"><b>${t.znak}</b><h2>${t.n}</h2></div>${t.przed ? `<p class="t-uw">${t.przed}</p>` : ''}<ol class="t-kroki">${t.kroki.map(krok).join('')}</ol><p class="t-uw">${t.uw}</p><div id="t-odczyt"></div><p class="maly2"><a href="${Testy.instrukcja(t)}" target="_blank" rel="noopener">Instrukcja producenta (PDF)</a>. Jeśli ulotka z Twojego pudełka podaje inne dawki, trzymaj się ulotki.</p>`;
     odczyt();
   }
   function odczyt() {

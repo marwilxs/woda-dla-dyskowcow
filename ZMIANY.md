@@ -2,6 +2,12 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 3.0.1 (27 grudnia 2026)
+
+- test GH-KH pokazuje przy liczniku kropli zmianę barwy z wzorca w zestawie
+- przy teście GH-KH na początku jest uwaga o pomijaniu KH przy pH poniżej 6, doszły też tempo kropli i błąd odczytu z ulotki
+- symbol testu nie nachodzi już na jego nazwę
+
 ## 3.0 (27 grudnia 2026)
 
 - nowy wygląd całej aplikacji: karty, ikony, nowe kolory jasne i ciemne, na telefonie menu z ikonami na dole

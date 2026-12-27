@@ -8,7 +8,7 @@ const Testy = (() => {
   const KOMP = tl('Ustaw obie otwarte fiolki w statywie: próbkę z odczynnikiem nad białym polem, samą wodę nad kolorowym. Przesuwaj, aż barwy się zrównają.');
   const GORA = tl('Trzymaj otwartą fiolkę około 2 cm nad białym papierem skali, patrz z góry w świetle dziennym i porównaj z polami.');
   const LUG = tl('Odczynnik 1 zawiera wodorotlenek sodu. Chroń oczy i skórę.');
-  // kroki: ['woda', ml], ['krople', ile, odczynnik], ['proszek', odczynnik], ['czekaj', sekundy, ...], ['licz', odczynnik, do kiedy, licznik], ['czytaj', opis], ['opis', tekst]
+  // kroki: ['woda', ml], ['krople', ile, odczynnik], ['proszek', odczynnik], ['czekaj', sekundy, ...], ['licz', odczynnik, do kiedy, licznik, barwy wzorca], ['czytaj', opis], ['opis', tekst]
   // uklad: położenie pól między pierwszym (0) a ostatnim (1), gdy odstępy na wydruku nie są równe.
   // skala: wartości pól; skraj: napisy na pierwszym i ostatnim polu, gdy znaczą „poniżej” i „powyżej”; bez skali użytkownik przepisuje liczby ze swojej skali. pewna = potwierdzona zdjęciem skali. k = pole w pomiarach.
   const LISTA = [
@@ -29,9 +29,10 @@ const Testy = (() => {
       kroki: [PLUCZ, ['woda', 5], ['krople', 3, tl('z wybranym wskaźnikiem')], ['czytaj', tl('Porównaj w świetle dziennym z paskiem skali dla tego samego wskaźnika.')]],
       uw: tl('Zacznij od zakresu szerokiego. Dokładny ma sens tylko między 6,0 a 8,0, a przy niższym pH pokaże tylko pole <6.') },
     { id: 'ghkh', znak: 'GH-KH', n: tl('Twardość ogólna i węglanowa'), j: '°n', zakres: tl('1 kropla = 1°'), grupa: 0, pdf: '01/1010_aquatest_KH_GH',
-      kroki: [PLUCZ, ['woda', 5], ['licz', 'KH', tl('barwa zmieni się z niebieskofioletowej na żółtozieloną'), 'a'], ['opis', tl('Umyj fiolkę i nabierz nową próbkę. Drugi pomiar rób odczynnikiem GH.')], ['licz', 'GH', tl('barwa zmieni się z różowej na zielonkawą'), 'b']],
+      przed: tl('Przy pH poniżej 6 pomiń KH, bo wynik zawsze będzie bliski zera. Zmierz samo GH.'),
+      kroki: [PLUCZ, ['woda', 5], ['licz', 'KH', tl('barwa zmieni się z niebieskofioletowej na żółtozieloną'), 'a', ['#a7b9e8', '#94aae4', '#baccb7', '#f1dea3', '#ecd143']], ['opis', tl('Umyj fiolkę i nabierz nową próbkę. Drugi pomiar rób odczynnikiem GH: krople co 3–4 sekundy, a blisko zmiany barwy co około 6 sekund.')], ['licz', 'GH', tl('barwa zmieni się z różowej na zielonkawą'), 'b', ['#eaaab8', '#e0646f', '#b8a899', '#b8ccb1', '#8bb877']]],
       licz: { a: 'KH', b: 'GH' }, proba: true, wynik: (l, m) => [['kh', 'KH', l.a * m, '°n'], ['gh', 'GH', l.b * m, '°n']],
-      uw: tl('Przy pH poniżej 6 pomiar KH nie ma sensu, bo wynik będzie bliski zera. Liczą się tylko pełne krople, bez pęcherzyków. Odczynnik GH jest palny.') },
+      uw: tl('Woda i odczynniki mają mieć temperaturę pokojową. Liczą się tylko pełne krople, bez pęcherzyków. Błąd odczytu to ±1°, a najdokładniej wychodzi przy 5–20 kroplach. Odczynnik GH jest palny.') },
     { id: 'po4', znak: 'PO₄', n: tl('Fosforany'), k: 'po4', j: 'mg/l', zakres: '0–5', grupa: 0, pdf: '01/1060_aquatest_PO4', komp: true,
       kroki: [PLUCZ, ['woda', 10, 2], ['krople', 10, 1], ['proszek', 2], ['czekaj', 600], ['czytaj', KOMP]],
       uw: tl('Nie myj fiolek detergentem, bo może zawierać fosforany. Odczynnik 1 zawiera kwas siarkowy: chroń oczy i skórę.') },

@@ -80,7 +80,14 @@ w=d({kran:true,ro:true});A(w.bezTestu&&w.zakupy.length);A(d({}).pusto);A(d(undef
 w=d({ro:true,butelka:true,butCa:120,butMg:30,butHCO3:450});A(!w.brak&&il(w,'butelk')>5,'woda butelkowana');
 for(const profil of Object.keys(S.PROFILE)){w=d({ro:true,cacl2:true,mgso4:true,nahco3:true},{profil});A(!w.brak,'zestaw domowy '+profil);const p=S.PROFILE[profil];A(w.ec<=p.ec[1]&&w.ec>=p.ec[0]*.9,profil+' EC '+w.ec)}
 {const t=Date.now();S.plan({...M,metoda:'dom',zapasy:{butelka:true,butCa:10,butMg:2,butHCO3:30}},[],T);A(Date.now()-t<400,'za wolno')}}
-{const P=require('./sponsorzy.js'),fs=require('fs');for(const[k,,u]of P.LISTA)A(fs.existsSync(__dirname+'/logo-'+k+'.webp')&&u.startsWith('https://'));A.equal(P.grzalka(240),'250 W');A.equal(P.grzalka(400),'2 × 200 W');for(const z of[{},M])A(!/NaN|undefined/.test(JSON.stringify(P.polecane(S,z,[]))));n+=4}
+{const P=require('./sponsorzy.js'),fs=require('fs');for(const[k,,u]of P.LISTA)A(fs.existsSync(__dirname+'/logo-'+k+'.webp')&&u.startsWith('https://'));A.equal(P.grzalka(240),'250 W');A.equal(P.grzalka(400),'2 × 200 W');
+// filtry sponsorów: pojemność według producenta i obrót 2–4 razy na godzinę, przy regulacji do 6
+for(let B=30;B<=3000;B+=10){const V=B*.8;for(const x of P.dobierz(V,B)){A(B/x.szt<=x.do&&B/x.szt>=(x.od??0),x.p[0]+' '+B);A(x.obrot>=2&&x.obrot<=(x.reg?6:4),x.p[0]+' obrót '+x.obrot)}}
+A.deepEqual(P.dobierz(240,300).map(x=>x.p[0]),['Aquael Ultra 1400','Aquael Ultramax 1500','Diversa Exus 1200']);A.equal(P.dobierz(1600,2000)[0].szt,2);A.deepEqual(P.dobierz(0,0),[]);A.deepEqual(P.dobierz(20,25),[]);A.equal(P.filtry(S,{}),null);
+// minerały: przy kwaśnej wodzie z NH₄ i bez świeżych testów nic nie podnosi pH
+{const m=(o,x={})=>{const z={...M,metoda:'sol',mineral:'saltygh',...x},p=S.plan(z,o?[{t:T,typ:'pomiar',...o}]:[],T);return P.mineraly(S,z,p,S.przepis(p.zw,60),60)},alk=l=>l.find(x=>x.p===P.P.aqualkal);
+A(alk(m({ph:5.5,nh4:6})).stop);A(alk(m({ph:5.5})).stop);A(alk(m({ph:7,nh4:1})).stop);A(alk(m(null)).stop);const ok=alk(m({ph:7,nh4:0}));A(!ok.stop&&/ 4 ml/.test(ok.po),ok.po);
+A(!alk(m({ph:7,nh4:0},{mineral:'saltyghkh'})));A(/6 ml na 60 l/.test(m({ph:7,nh4:0})[0].po));A.equal(m(null,{metoda:'samkran'}),null);n+=14}for(const z of[{},M])A(!/NaN|undefined/.test(JSON.stringify(P.polecane(S,z,[]))));n+=4}
 console.log(n,'sprawdzeń OK');
 
 // Numer w stopce musi zgadzać się z najnowszym wpisem w ZMIANY.md

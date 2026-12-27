@@ -2,6 +2,20 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 3.0 (27 grudnia 2026)
+
+- nowy wygląd całej aplikacji: karty, ikony, nowe kolory jasne i ciemne, na telefonie menu z ikonami na dole
+- ekran Dziś: żywe akwarium z tyloma dyskowcami, ile masz, i z linią, do której spuszczasz wodę; po zapisaniu podmiany widać, jak woda ubywa i wraca
+- parametry na zegarach z zaznaczonym celem, przepis na wodę w rysunkach, bilans w kaflach
+- ostrzeżenia mniej pilne pokazują tytuł, a wyjaśnienie po dotknięciu; pilne są od razu rozwinięte
+- animacje i przejścia między ekranami; kto ma w systemie wyłączony ruch, ten ich nie zobaczy
+
+## 2.7 (27 grudnia 2026)
+
+- „Filtr do Twojego zbiornika” w zakładce Akwarium: ocena obecnego filtra i filtry kubełkowe Aquael i Diversa dobrane do litrów, z obrotem wody i litrami wkładów
+- „Od sponsorów PKMD” pod przepisem na wodę: Tropical Multimineral z dawką na przygotowywaną wodę i Zoolek Aqualkal, gdy sól daje za mało KH; żaden sponsor nie ma soli z wapniem i magnezem i aplikacja mówi to wprost
+- przy kwaśnej wodzie z NH₃/NH₄ aplikacja odradza preparaty podnoszące KH i pH
+
 ## 2.6 (27 grudnia 2026)
 
 - dane akwarium mają historię: pierwotne wartości zostają, a każda zmiana to nowy wpis z datą („Aktualizuj dane” w zakładce Akwarium, „Coś się zmieniło” na ekranie Dziś); pomyłkę można cofnąć

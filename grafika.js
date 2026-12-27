@@ -35,7 +35,7 @@ const Grafika = (() => {
     const prop = Math.max(1.35, Math.min(2.3, a.dl / a.wys || 1.8)), n = Math.min(14, Math.round(a.ile || 0)), pas = p.x * 100;
     const w = Math.max(10.5, Math.min(21, 22 - n * 0.8)), wys = w * prop / 0.93, dol = 92 - wys, gora = Math.min(Math.max(8, pas - wys * 0.45), Math.max(8, dol - 26));
     const ryby = Array.from({ length: n }, (_, i) => {
-      const u = (i * 0.618 + 0.13) % 1, y = gora + (dol - gora) * ((i + 0.5) / n), t = 26 + ((i * 7) % 17), sr = u * (100 - w), zas = 22 + ((i * 13) % 26), od = Math.max(1, sr - zas), do_ = Math.min(99 - w, sr + zas), r = w * (0.86 + ((i * 5) % 4) * 0.07);
+      const u = (i * 0.618 + 0.13) % 1, y = gora + (dol - gora) * ((i + 0.5) / n), t = 26 + ((i * 7) % 17), sr = u * (100 - w), zas = 26 + ((i * 13) % 30), od = Math.max(1, sr - zas), do_ = Math.min(99 - w, sr + zas), r = w * (0.86 + ((i * 5) % 4) * 0.07);
       return `<div class="ryba" style="--y:${y.toFixed(1)}%;--w:${r.toFixed(1)}%;--a:${od.toFixed(1)}cqw;--b:${do_.toFixed(1)}cqw;--s:${sr.toFixed(1)}cqw;--f:${i % 3 === 1 ? -1 : 1};--t:${t}s;--t2:${3 + (i % 4) * 0.7}s;--o:${opoznienie(t, i * 9.7)}"><svg viewBox="-100 -118 240 236"><use href="#${i % 3 === 1 ? 'dysk2' : 'dysk'}" x="-100" y="-118" width="240" height="236"/></svg></div>`;
     }).join('');
     return `<div><div class="zbiornik" role="img" aria-label="${opis}" style="--prop:${prop.toFixed(2)};--pas:${pas.toFixed(1)}%"><div class="wn"><i class="smuga"></i><i class="smuga"></i>

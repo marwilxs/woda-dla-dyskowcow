@@ -59,7 +59,9 @@ Teksty w kodzie są po polsku i przechodzą przez ``tl`...` ``. Po dodaniu lub z
 | `chmura.js` | logowanie i zapis w Firestore |
 | `config.js` | konfiguracja Firebase, `null` wyłącza logowanie |
 | `firestore.rules` | reguły dostępu do bazy |
-| `index.html` | układ i style |
+| `index.html` | układ i rysunki strony głównej |
+| `styl.css` | wygląd: kolory, karty, animacje |
+| `grafika.js` | ikony, akwarium z rybami, zegary parametrów, naczynia w przepisie |
 | `obraz-*.webp` | zrzuty ekranu do instrukcji |
 | `ZMIANY.md` | lista wersji; ten sam numer jest w stopce `index.html` i w adresach skryptów (`?v=`) |
 | `test.js` | testy wzorów: `node test.js` |

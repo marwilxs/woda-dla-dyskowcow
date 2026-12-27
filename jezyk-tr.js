@@ -1124,4 +1124,8 @@ Object.assign((typeof Jezyk === 'undefined' ? require('./jezyk.js') : Jezyk).slo
   'Dane akwarium': 'Akvaryum verileri',
   'Dane pierwotne zostają takie, jak je wpisano. Gdy coś się zmieni, zapisz nową wartość z datą. Każdy dzień liczy się z danych, które wtedy obowiązywały.': 'İlk veriler girildiği gibi kalır. Bir şey değişince yeni değeri tarihiyle kaydedin. Her gün, o gün geçerli olan verilerle hesaplanır.',
   'Nie podano.': 'Girilmedi.',
+  'Plan na start': 'Başlangıç planı',
+  'Podmień wodę': 'Su değiştirin',
+  'Podgrzej do temperatury akwarium{0}.': 'Akvaryum sıcaklığına kadar ısıtın{0}.',
+  'Skąd ten plan': 'Bu plan neden böyle',
 });

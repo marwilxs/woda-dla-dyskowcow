@@ -1124,4 +1124,8 @@ Object.assign((typeof Jezyk === 'undefined' ? require('./jezyk.js') : Jezyk).slo
   'Dane akwarium': 'Tank data',
   'Dane pierwotne zostają takie, jak je wpisano. Gdy coś się zmieni, zapisz nową wartość z datą. Każdy dzień liczy się z danych, które wtedy obowiązywały.': 'The original data stay as they were entered. When something changes, save the new value with a date. Each day is calculated from the data that applied then.',
   'Nie podano.': 'Not given.',
+  'Plan na start': 'Starting plan',
+  'Podmień wodę': 'Change the water',
+  'Podgrzej do temperatury akwarium{0}.': 'Heat it to the tank temperature{0}.',
+  'Skąd ten plan': 'Why this plan',
 });

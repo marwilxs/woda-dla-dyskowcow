@@ -1,5 +1,5 @@
 // Testy Zoolek Aquatest: kroki z instrukcji producenta oraz odczyt koloru ze zdjęcia. Bez dostępu do strony, sprawdza to test.js.
-// Źródło kroków: karty na https://zoolek.pl/biblioteka/, sprawdzone 27.12.2026. Skale NH₃ i pH pochodzą ze zdjęć skal z zestawów.
+// Źródło kroków: karty na https://zoolek.pl/biblioteka/, sprawdzone 27.12.2026. Skale NH₃, NO₃ i pH pochodzą ze zdjęć skal z zestawów.
 if (typeof Jezyk === 'undefined') Object.assign(globalThis, { Jezyk: require('./jezyk.js') }, { tl: require('./jezyk.js').tl }); // testy w Node
 const Testy = (() => {
   const PDF = 'https://zoolek.pl/wp-content/uploads/2021/';
@@ -19,8 +19,9 @@ const Testy = (() => {
       kroki: [PLUCZ, ['woda', 5], ['krople', 7, 1], ['czekaj', 15], ['krople', 7, 2], ['czekaj', 300], ['czytaj', GORA]],
       uw: tl('Odczynniki mają mieć temperaturę pokojową. Według producenta powyżej 0,3 mg/l trzeba wymienić znaczną część wody.') },
     { id: 'no3', znak: 'NO₃', n: tl('Azotany'), k: 'no3', j: 'mg/l', zakres: '0–150', grupa: 0, pdf: '01/1040_aquatest_NO3', gora: true,
+      skala: [0, 2, 5, 10, 20, 50, 100, 150], pewna: true, barwy: ['#f3d869', '#ffac3f', '#ff7e59', '#fc5a60', '#f7004b', '#d90050', '#aa004c', '#76003d'],
       kroki: [PLUCZ, ['woda', 10], ['krople', 7, 1], ['czekaj', 15], ['proszek', 2], ['czekaj', 60, null, tl('Wytrząsaj energicznie przez minutę.')], ['krople', 7, 3], ['czekaj', 300], ['czytaj', GORA]],
-      uw: tl('Wytrząsaj przez całą minutę. Do 40 mg/l producent uznaje wynik za nieszkodliwy dla ryb, ale plan dla dyskowców liczy się z niższym celem.') },
+      uw: tl('Wytrząsaj przez całą minutę. Azotyny NO₂ powyżej 0,5 mg/l mogą zawyżyć wynik. Do 40 mg/l producent uznaje wynik za nieszkodliwy dla ryb, ale plan dla dyskowców liczy się z niższym celem.') },
     { id: 'ph', znak: 'pH', n: tl('Odczyn, dwa zakresy'), k: 'ph', j: '', zakres: '4,5–9,0', grupa: 0, pdf: '01/1020_aquatest_PHx2', koniec: '_instrukcja_uzytk_min.pdf', gora: true, wpolu: true,
       skale: [[tl('Szeroki, 4,5–9,0'), co(4, 9.5, .5), ['#ff5b81', '#ff9189', '#ffbc7b', '#ffd00b', '#ffdb00', '#fdee00', '#c1e25d', '#91d9a9', '#5fd6f7', '#66b7ff', '#9d7fdb', '#bd44b9'], ['<4', '9,5<']], [tl('Dokładny, 6,0–8,0'), co(5.8, 8, .2), ['#ffd300', '#ffee00', '#ffec00', '#f2ec2c', '#e4ed6c', '#cce799', '#b1e5b7', '#8bded4', '#63d6f1', '#02c9ff', '#00b1ff', '#0096f4'], ['<6', '8<']]],
       kroki: [PLUCZ, ['woda', 5], ['krople', 3, tl('z wybranym wskaźnikiem')], ['czytaj', tl('Porównaj w świetle dziennym z paskiem skali dla tego samego wskaźnika.')]],

@@ -823,6 +823,13 @@ function rPrzyklad() {
   $('#prz-r').innerHTML = rysunek(a, p);
 }
 $('#kulki').innerHTML = Sponsorzy.LISTA.map(([k, n, u]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}"><img src="logo-${k}.webp" alt="${n}" width="84" height="84" loading="lazy"></a>`).join('');
+// Jasny lub ciemny wygląd: data-theme na <html>, a bez niego decyduje system. Zapisany wybór wczytuje już skrypt w <head>, żeby ekran nie mignął.
+function ustawMotyw(m) {
+  const h = document.documentElement;
+  if (m === 'light' || m === 'dark') h.dataset.theme = m; else delete h.dataset.theme;
+  for (const e of $$('[data-a="motyw"]')) e.setAttribute('aria-pressed', e.dataset.motyw === (h.dataset.theme || 'auto'));
+}
+ustawMotyw(document.documentElement.dataset.theme);
 const WIDOKI = { dzis: rDzis, pomiary: rPomiary, woda: rWoda, akwarium: rAkw, raport: rRaport, testy: null, wiedza: null, start: null, instrukcja: null, nowe: null };
 let ostWidok = null, ostWejscie = null, ostLicz = null, zegarWejscia = 0;
 // Klasa „swiezy” włącza animacje wejścia tylko przy zmianie ekranu, a nie przy każdym przerysowaniu
@@ -907,6 +914,11 @@ document.addEventListener('click', async e => {
   if (a === 'zamknij-konto') { pam.set('dyskowce-dolacz', false); $('#dlgk').close(); }
   if (a === 'wyloguj') wylogujSie();
   if (a === 'przenies') przenies();
+  if (a === 'motyw') {
+    const zmien = () => ustawMotyw(b.dataset.motyw), bezRuchu = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    if (document.startViewTransition && !bezRuchu) document.startViewTransition(zmien); else zmien();
+    try { localStorage.setItem('dyskowce-motyw', b.dataset.motyw); } catch { info(tl('Przeglądarka blokuje zapis, więc nie zapamięta wyglądu.')); }
+  }
   if (a === 'jezyk' && b.dataset.kod !== Jezyk.kod) { try { localStorage.setItem('dyskowce-jezyk', b.dataset.kod); } catch { return info(tl('Przeglądarka blokuje zapis, więc nie zapamięta języka.')); } location.reload(); }
   if (a === 'nazwij') oknoNazwy();
   if (a === 'zapros') oknoZapros();

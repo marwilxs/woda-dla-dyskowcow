@@ -1354,4 +1354,10 @@ Object.assign((typeof Jezyk === 'undefined' ? require('./jezyk.js') : Jezyk).slo
   'Czekanie: {0}': 'Bekleme: {0}',
   'Zobacz wszystkie testy krok po kroku': 'Tüm testleri adım adım görün',
   'Zrób test krok po kroku': 'Testi adım adım yapın',
+  'Przeglądarka blokuje zapis, więc nie zapamięta wyglądu.': 'Tarayıcı kaydetmeyi engelliyor, bu yüzden görünümü hatırlamayacak.',
+  '<b>Jasny albo ciemny wygląd.</b> Wybierzesz go na dole każdej strony. „Jak w systemie” znaczy tak, jak masz ustawione w telefonie lub komputerze. Wybór pamięta ta przeglądarka.': '<b>Açık veya koyu görünüm.</b> Her sayfanın altından seçebilirsiniz. “Sistemle aynı”, telefonunuzdaki veya bilgisayarınızdaki ayara uyar. Seçiminizi bu tarayıcı hatırlar.',
+  'Wygląd': 'Görünüm',
+  'Jak w systemie': 'Sistemle aynı',
+  'Jasny': 'Açık',
+  'Ciemny': 'Koyu',
 });

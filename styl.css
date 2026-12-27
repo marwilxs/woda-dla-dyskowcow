@@ -32,7 +32,7 @@ label{display:block;font-weight:500;font-size:15px}label>input,label>select,labe
 label.ptak{display:flex;gap:10px;align-items:center;min-height:44px}label small,.maly2{font-size:14px;color:var(--cichy);font-weight:400}
 .siatka{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,165px),1fr));gap:14px 16px;align-items:end}.siatka.trzy{grid-template-columns:repeat(3,minmax(0,1fr))}
 .rzad{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.jezyki{display:flex;flex-wrap:wrap;gap:6px}.jezyki [aria-pressed]{font-weight:700;background:var(--ok);color:var(--bg)}
+.jezyki,footer .motyw{display:flex;flex-wrap:wrap;gap:6px}.motyw button{display:inline-flex;align-items:center;gap:7px}.motyw .ik{width:18px;height:18px}@media(max-width:480px){.motyw button{gap:5px;padding-inline:10px}.motyw .ik{width:16px;height:16px}}.jezyki [aria-pressed],.motyw [aria-pressed=true]{font-weight:700;background:var(--ok);color:var(--bg)}
 
 /* nagłówek i menu */
 header{background:var(--gleb);color:#fff;position:sticky;top:0;z-index:5;padding-inline:max(5vw,16px)}

@@ -1354,4 +1354,10 @@ Object.assign((typeof Jezyk === 'undefined' ? require('./jezyk.js') : Jezyk).slo
   'Czekanie: {0}': 'Waiting: {0}',
   'Zobacz wszystkie testy krok po kroku': 'See all tests step by step',
   'Zrób test krok po kroku': 'Do this test step by step',
+  'Przeglądarka blokuje zapis, więc nie zapamięta wyglądu.': 'The browser blocks saving, so it will not remember the appearance.',
+  '<b>Jasny albo ciemny wygląd.</b> Wybierzesz go na dole każdej strony. „Jak w systemie” znaczy tak, jak masz ustawione w telefonie lub komputerze. Wybór pamięta ta przeglądarka.': '<b>Light or dark appearance.</b> Choose it at the bottom of every page. “Same as system” follows the setting on your phone or computer. This browser remembers your choice.',
+  'Wygląd': 'Appearance',
+  'Jak w systemie': 'Same as system',
+  'Jasny': 'Light',
+  'Ciemny': 'Dark',
 });

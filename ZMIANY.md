@@ -2,6 +2,10 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 3.4 (27 grudnia 2026)
+
+- wybór wyglądu na dole każdej strony: jak w systemie, jasny albo ciemny; pamięta go przeglądarka
+
 ## 3.3.1 (27 grudnia 2026)
 
 - rysunek książki na stronie głównej ma już obie strony białe i obrysowane, a wiadro na sąsiednim rysunku ma wyraźne brzegi

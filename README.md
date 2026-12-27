@@ -12,6 +12,7 @@ Aplikacja w przeglądarce dla akwariów z dyskowcami: kalkulator podmian wody, d
 - lista pomiarów do zrobienia i ostrzeżenia
 - lokalizacje i wspólne akwaria: zaproszenia kodem, edycja albo podgląd raportu
 - przełącznik „Ogranicz glony”: światło, fosforany, niższy cel azotanów i dziennik glonów
+- testy Zoolek Aquatest krok po kroku: rysunki, minutnik, licznik kropli i odczyt koloru ze zdjęcia
 - trzy języki: polski, angielski i turecki
 
 Uwagi i dyskusja: [forum.pkmd.pl](https://forum.pkmd.pl/). Logo PKMD należy do [Polskiego Klubu Miłośników Dyskowców](https://pkmd.pl/).
@@ -55,6 +56,8 @@ Teksty w kodzie są po polsku i przechodzą przez ``tl`...` ``. Po dodaniu lub z
 | `akwaria.js` | gotowe zbiorniki Diversa i Aquael |
 | `sponsorzy.js` | sponsorzy i partnerzy PKMD, dobór ich produktów |
 | `logo-*.webp` | loga ze strony pkmd.pl |
+| `testy.js` | testy Zooleka: kroki z kart producenta, skale, porównanie kolorów |
+| `testy-ekran.js` | ekran testów (`#testy`), zdjęcie i znaczniki; zdjęcie nie opuszcza urządzenia |
 | `app.js` | ekran, formularze, wykresy i zapis |
 | `chmura.js` | logowanie i zapis w Firestore |
 | `config.js` | konfiguracja Firebase, `null` wyłącza logowanie |

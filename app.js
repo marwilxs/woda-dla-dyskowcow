@@ -743,22 +743,31 @@ function rPrzyklad() {
   $('#prz-r').innerHTML = rysunek(a, p).replace(/(id="|#)(wo|sz|ryba)\b/g, '$1prz-$2'); // własne id, bo ukryty rysunek nie oddaje wzorów
 }
 $('#kulki').innerHTML = Sponsorzy.LISTA.map(([k, n, u]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}"><img src="logo-${k}.webp" alt="${n}" width="84" height="84" loading="lazy"></a>`).join('');
-const WIDOKI = { dzis: rDzis, pomiary: rPomiary, woda: rWoda, akwarium: rAkw, raport: rRaport, wiedza: null, start: null, instrukcja: null, nowe: null };
+const WIDOKI = { dzis: rDzis, pomiary: rPomiary, woda: rWoda, akwarium: rAkw, raport: rRaport, testy: null, wiedza: null, start: null, instrukcja: null, nowe: null };
 let ostWidok = null;
 function rysuj() {
   // Bez konta pierwsza jest strona główna, po zalogowaniu od razu plan
-  const got = st.gotZ && st.gotW && (st.gotO || st.zb.length > 0), zKontem = konto || window.claude || pam.get('dyskowce-konto'), h = location.hash.slice(1), w0 = Object.hasOwn(WIDOKI, h) ? h : zKontem ? 'dzis' : 'start', w = podglad() && !['wiedza', 'start', 'instrukcja', 'nowe'].includes(w0) ? 'raport' : w0, stale = w === 'wiedza' || w === 'instrukcja', kreator = w === 'nowe' && got, glowna = w === 'start' || (!stale && !kreator && got && !z());
+  const got = st.gotZ && st.gotW && (st.gotO || st.zb.length > 0), zKontem = konto || window.claude || pam.get('dyskowce-konto'), h = location.hash.slice(1).split('/')[0], w0 = Object.hasOwn(WIDOKI, h) ? h : zKontem ? 'dzis' : 'start', w = podglad() && !['wiedza', 'testy', 'start', 'instrukcja', 'nowe'].includes(w0) ? 'raport' : w0, stale = w === 'wiedza' || w === 'testy' || w === 'instrukcja', kreator = w === 'nowe' && got, glowna = w === 'start' || (!stale && !kreator && got && !z());
   $('#pusto').hidden = !glowna; $('#instrukcja').hidden = w !== 'instrukcja'; $('#laduje').hidden = got || stale || glowna; $('#nowe').hidden = !kreator;
   $('#hero-moje').hidden = !z(); $('#hero-nowe').hidden = !!z(); $('#hero-konto').hidden = $('#pusto-konto').hidden = !chmura || !!konto; $('#hero-nowe').textContent = chmura && !konto ? tl('Zacznij bez logowania') : tl('Dodaj pierwsze akwarium');
   $('#hero-kod').hidden = !chmura;
   document.body.classList.toggle('bez', !z()); document.body.classList.toggle('podglad', podglad());
-  for (const e of $$('[data-w]')) e.hidden = e.dataset.w !== w || (w !== 'wiedza' && !(got && z()));
+  for (const e of $$('[data-w]')) e.hidden = e.dataset.w !== w || (!['wiedza', 'testy'].includes(w) && !(got && z()));
   for (const n of $$('nav a')) n.hash === '#' + w ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current');
   if (w !== ostWidok) { ostWidok = w; scrollTo(0, 0); }
   if (kreator && !(nowe && $('#fnowe').contains(document.activeElement))) rNowe(); // odświeżenie danych w tle nie przerywa pisania
   for (const s of wykresy.keys()) if (!s.isConnected) { roW.unobserve(s); wykresy.delete(s); }
   if (got && z()) WIDOKI[w]?.();
+  if (w === 'testy') rTesty(); // działa też bez akwarium
 }
+// Testy Zooleka oddają wynik do formularza pomiaru, zapisuje go dopiero użytkownik
+const rTesty = EkranTestow({ $, esc, f, liczba, pam, info, mozna: () => !!z() && !podglad(), wpisz: (wyniki, uw) => {
+  if (st.edyt) { st.edyt = null; szkic = null; formPomiar(); }
+  const p = $('#fpom').elements; for (const [k, v] of Object.entries(wyniki)) p[k].value = Jezyk.pole(v);
+  if ('no3' in wyniki) p.jno3.value = '1';
+  if (uw) p.uw.value = [p.uw.value.trim(), uw].filter(Boolean).join(', ').slice(0, 300);
+  p.uw.dispatchEvent(new Event('input', { bubbles: true })); location.hash = 'pomiary'; info(tl('Wynik jest w formularzu. Sprawdź go i zapisz pomiar.')); setTimeout(() => (p[Object.keys(wyniki)[0]] || p.uw).focus(), 60);
+} });
 addEventListener('hashchange', rysuj);
 // Nowy dzień: o 0:01 wszystko liczy się od nowa. Uśpiony telefon robi to po wybudzeniu.
 let dzienRys = dzien0(Date.now());

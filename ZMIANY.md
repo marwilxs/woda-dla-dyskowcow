@@ -2,6 +2,14 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 2.8 (27 grudnia 2026)
+
+- testy Zoolek Aquatest krok po kroku: 15 testów z rysunkami, dawkami i czasami z kart producenta; wejście z zakładki Pomiary
+- minutnik działa także po przejściu na inny ekran, a krople liczy się przyciskiem, wynik przelicza się sam
+- odczyt koloru z aparatu albo z wczytanego zdjęcia: aplikacja porównuje wodę ze skalą widoczną na tym samym zdjęciu, podaje możliwy zakres i odmawia przy kolorowym świetle; zdjęcie zostaje na urządzeniu
+- wynik trafia do formularza pomiaru, a zapisujesz go sam
+- skala NH₃ jest w aplikacji z kolorami; przy NO₂, NO₃, PO₄, Fe, Mn i Cu liczby spod pól wpisuje się raz ze swojej skali
+
 ## 2.7 (27 grudnia 2026)
 
 - „Filtr do Twojego zbiornika” w zakładce Akwarium: ocena obecnego filtra i filtry kubełkowe Aquael i Diversa dobrane do litrów, z obrotem wody i litrami wkładów

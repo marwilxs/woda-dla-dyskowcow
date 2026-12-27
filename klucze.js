@@ -22,7 +22,7 @@ function wyrazenie(s, i) { // do pasującego }
   }
 }
 const klucze = new Set(['wersja', 'Akwarium', 'Sześciokątne', 'Narożne, starsze modele']), dodaj = k => { if (!BEZ.test(k)) klucze.add(k); };
-for (const p of ['jezyk.js', 'app.js', 'silnik.js', 'baza.js', 'sponsorzy.js', 'akwaria.js', 'chmura.js']) {
+for (const p of ['jezyk.js', 'app.js', 'silnik.js', 'baza.js', 'sponsorzy.js', 'akwaria.js', 'testy.js', 'testy-ekran.js', 'chmura.js']) {
   const s = czytaj(p);
   for (const m of s.matchAll(/\btl(`|\((?='))/g)) if (p !== 'jezyk.js' || m[1] === '(') J.przeloz((m[1] === '`' ? szablon(s, m.index + 2) : napis(s, m.index + 3))[0], dodaj);
 }

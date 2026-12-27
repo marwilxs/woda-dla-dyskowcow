@@ -9,6 +9,13 @@ Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych f
 - parametry na zegarach z zaznaczonym celem, przepis na wodę w rysunkach, bilans w kaflach
 - ostrzeżenia mniej pilne pokazują tytuł, a wyjaśnienie po dotknięciu; pilne są od razu rozwinięte
 - animacje i przejścia między ekranami; kto ma w systemie wyłączony ruch, ten ich nie zobaczy
+## 2.8 (27 grudnia 2026)
+
+- testy Zoolek Aquatest krok po kroku: 15 testów z rysunkami, dawkami i czasami z kart producenta; wejście z zakładki Pomiary
+- minutnik działa także po przejściu na inny ekran, a krople liczy się przyciskiem, wynik przelicza się sam
+- odczyt koloru z aparatu albo z wczytanego zdjęcia: aplikacja porównuje wodę ze skalą widoczną na tym samym zdjęciu, podaje możliwy zakres i odmawia przy kolorowym świetle; zdjęcie zostaje na urządzeniu
+- wynik trafia do formularza pomiaru, a zapisujesz go sam
+- skala NH₃ jest w aplikacji z kolorami; przy NO₂, NO₃, PO₄, Fe, Mn i Cu liczby spod pól wpisuje się raz ze swojej skali
 
 ## 2.7 (27 grudnia 2026)
 

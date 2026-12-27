@@ -729,18 +729,18 @@ function rPrzyklad() {
   $('#prz-r').innerHTML = rysunek(a, p);
 }
 $('#kulki').innerHTML = Sponsorzy.LISTA.map(([k, n, u]) => `<a href="${u}" target="_blank" rel="noopener" title="${n}"><img src="logo-${k}.webp" alt="${n}" width="84" height="84" loading="lazy"></a>`).join('');
-const WIDOKI = { dzis: rDzis, pomiary: rPomiary, woda: rWoda, akwarium: rAkw, raport: rRaport, wiedza: null, start: null, instrukcja: null, nowe: null };
+const WIDOKI = { dzis: rDzis, pomiary: rPomiary, woda: rWoda, akwarium: rAkw, raport: rRaport, testy: null, wiedza: null, start: null, instrukcja: null, nowe: null };
 let ostWidok = null, ostWejscie = null, ostLicz = null, zegarWejscia = 0;
 // Klasa „swiezy” włącza animacje wejścia tylko przy zmianie ekranu, a nie przy każdym przerysowaniu
 function ozyw() { document.body.classList.remove('swiezy'); void document.body.offsetWidth; document.body.classList.add('swiezy'); clearTimeout(zegarWejscia); zegarWejscia = setTimeout(() => document.body.classList.remove('swiezy'), 2200); }
 function rysuj() {
   // Bez konta pierwsza jest strona główna, po zalogowaniu od razu plan
-  const got = st.gotZ && st.gotW && (st.gotO || st.zb.length > 0), zKontem = konto || window.claude || pam.get('dyskowce-konto'), h = location.hash.slice(1), w0 = Object.hasOwn(WIDOKI, h) ? h : zKontem ? 'dzis' : 'start', w = podglad() && !['wiedza', 'start', 'instrukcja', 'nowe'].includes(w0) ? 'raport' : w0, stale = w === 'wiedza' || w === 'instrukcja', kreator = w === 'nowe' && got, glowna = w === 'start' || (!stale && !kreator && got && !z());
+  const got = st.gotZ && st.gotW && (st.gotO || st.zb.length > 0), zKontem = konto || window.claude || pam.get('dyskowce-konto'), h = location.hash.slice(1).split('/')[0], w0 = Object.hasOwn(WIDOKI, h) ? h : zKontem ? 'dzis' : 'start', w = podglad() && !['wiedza', 'testy', 'start', 'instrukcja', 'nowe'].includes(w0) ? 'raport' : w0, stale = w === 'wiedza' || w === 'testy' || w === 'instrukcja', kreator = w === 'nowe' && got, glowna = w === 'start' || (!stale && !kreator && got && !z());
   $('#pusto').hidden = !glowna; $('#instrukcja').hidden = w !== 'instrukcja'; $('#laduje').hidden = got || stale || glowna; $('#nowe').hidden = !kreator;
   $('#hero-moje').hidden = !z(); $('#hero-nowe').hidden = !!z(); $('#hero-konto').hidden = $('#pusto-konto').hidden = !chmura || !!konto; $('#hero-nowe').textContent = chmura && !konto ? tl('Zacznij bez logowania') : tl('Dodaj pierwsze akwarium');
   $('#hero-kod').hidden = !chmura;
   document.body.classList.toggle('bez', !z()); document.body.classList.toggle('podglad', podglad());
-  for (const e of $$('[data-w]')) e.hidden = e.dataset.w !== w || (w !== 'wiedza' && !(got && z()));
+  for (const e of $$('[data-w]')) e.hidden = e.dataset.w !== w || (!['wiedza', 'testy'].includes(w) && !(got && z()));
   for (const n of $$('nav a')) n.hash === '#' + w ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current');
   if (w !== ostWidok) { ostWidok = w; scrollTo(0, 0); }
   const wejscie = `${w} ${got}`; if (wejscie !== ostWejscie) { ostWejscie = wejscie; ozyw(); }
@@ -749,7 +749,16 @@ function rysuj() {
   if (got && z()) WIDOKI[w]?.();
   if (w === 'dzis' && wejscie !== ostLicz) { ostLicz = wejscie; G.licz($('#gora .duza')); }
   if (w !== 'dzis') ostLicz = null;
+  if (w === 'testy') rTesty(); // działa też bez akwarium
 }
+// Testy Zooleka oddają wynik do formularza pomiaru, zapisuje go dopiero użytkownik
+const rTesty = EkranTestow({ $, esc, f, liczba, pam, info, mozna: () => !!z() && !podglad(), wpisz: (wyniki, uw) => {
+  if (st.edyt) { st.edyt = null; szkic = null; formPomiar(); }
+  const p = $('#fpom').elements; for (const [k, v] of Object.entries(wyniki)) p[k].value = Jezyk.pole(v);
+  if ('no3' in wyniki) p.jno3.value = '1';
+  if (uw) p.uw.value = [p.uw.value.trim(), uw].filter(Boolean).join(', ').slice(0, 300);
+  p.uw.dispatchEvent(new Event('input', { bubbles: true })); location.hash = 'pomiary'; info(tl('Wynik jest w formularzu. Sprawdź go i zapisz pomiar.')); setTimeout(() => (p[Object.keys(wyniki)[0]] || p.uw).focus(), 60);
+} });
 addEventListener('hashchange', rysuj);
 // Nowy dzień: o 0:01 wszystko liczy się od nowa. Uśpiony telefon robi to po wybudzeniu.
 let dzienRys = dzien0(Date.now());

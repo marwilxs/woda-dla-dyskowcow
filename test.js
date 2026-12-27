@@ -52,6 +52,16 @@ const g=S.glony(on,l,T);A(/Skróć światło z 10 do 6/.test(g.rady[0].tytul));A
 {const x={...M,ile:4,pokarmy:[{typ:'granulat',jak:'g',g:2}]},d={typ:'pomiar',ph:7,nh4:0,no2:0,no3:10,kh:3,temp:28.5,ec:300},st=(o,z=x)=>S.raport(z,[{t:T,...d,...o}],T).stan,w=(k,z=x)=>S.raport(z,[{t:T,...d}],T).wiersze.find(q=>q.k===k);
 A.equal(st({}),'ok');A.equal(st({no2:.2}),'alarm');A.equal(st({no3:30}),'uwaga');A.equal(S.raport(x,[],T).stan,'brak');A.equal(S.raport(x,[{t:T-90*D,...d}],T).stan,'brak');A(S.raport(x,[{t:T-90*D,...d}],T).wiersze.every(q=>q.v===null||q.stary));
 A.deepEqual(w('no3').cel,[0,20]);A.deepEqual(w('no3',{...x,glony:{on:true}}).cel,[0,10]);A.deepEqual(w('ec',{...x,cele:{ec:200}}).cel,[200,200]);A(!w('po4')&&w('po4',{...x,glony:{on:true}}));n+=10}
+// testy Zooleka: kompletne karty, wyniki z kropli i odczyt koloru
+{const Z=require('./testy.js'),t=k=>Z.LISTA.find(x=>x.id===k);A.equal(new Set(Z.LISTA.map(x=>x.id)).size,15);
+for(const x of Z.LISTA){A(!x.k||S.POLA.includes(x.k),x.id);A(/^https:\/\/zoolek\.pl\/.+\.pdf$/.test(Z.instrukcja(x)));A(!x.barwy||x.barwy.length===x.skala.length);A.equal(!!x.licz,x.kroki.some(k=>k[0]==='licz'),x.id);if(x.licz)A.deepEqual(x.kroki.filter(k=>k[0]==='licz').map(k=>k[3]),Object.keys(x.licz))}
+const w=(k,l,m=1)=>Object.fromEntries(t(k).wynik(l,m).map(q=>[q[1],Math.round(q[2]*100)/100]));A.deepEqual(w('ghkh',{a:3,b:8},.5),{KH:1.5,GH:4});A.deepEqual(w('camg',{a:12,b:6}),{Ca:30,Mg:18,GH:8.4});A.deepEqual(w('co2',{a:9}),{'CO₂':18});A.deepEqual(w('ca',{a:21}),{Ca:420});A.deepEqual(w('mg',{a:10,b:40}),{Mg:1200});
+A.equal(t('ph').skale[0][1].length,10);A.equal(t('ph').skale[1][1].length,11);A.deepEqual(Z.wartosci('0 0,1; 0,5'),[0,.1,.5]);A.equal(Z.wartosci('0 5 1'),null);A.equal(Z.wartosci('0 x 1'),null);
+// kolory ze zdjęcia skali NH₃ w dziennym świetle, cień po prawej stronie
+const pola=[[219,216,85],[165,208,136],[167,214,177],[149,209,182],[135,199,182],[33,102,102],[4,51,61]],biele=[[232,238,237],[234,240,240],[234,240,240],[231,237,237],[216,223,222],[177,179,176]],o=(fiolka,bielF,x)=>Z.odczyt({pola,biele,fiolka,bielF,p3:true,...x});
+let r=o([2,145,112],biele[4]);A(r.poz>4&&r.poz<5&&r.pewnosc==='niska','między 5 a 7, niepewnie');A(r.od<=4&&r.do>=5);
+pola.forEach((c,i)=>{const b=i<6?biele[i]:biele[5],q=o(c,b);A(Math.abs(q.poz-i)<=.5&&q.pewnosc==='dobra','pole '+i+': '+q.poz)});
+A.equal(o([2,145,112],biele[4],{pola:pola.map(c=>[c[0]*.8,c[1]*.58,c[2]*.93]),biele:biele.map(()=>[189,138,221])}).blad,'swiatlo');A.equal(o([2,145,112],biele[4],{biele:biele.map(()=>[20,20,20])}).blad,'ciemno');A.equal(o([2,145,112],biele[4],{biele:biele.map(()=>[120,120,120])}).blad,'biel');n+=40}
 // historia danych: pierwotne wartości zostają, a każdy dzień liczy się z danych, które wtedy obowiązywały
 {const A0={...M,utw:T-10*D},hist=(...z)=>({pierw:{t:A0.utw,pierw:true,pola:{ile:9,dlRyb:12,pokarmy:M.pokarmy,filtry:[{typ:'kubelek',nazwa:'A',zmierzony:450}]}},...Object.fromEntries(z.map((w,i)=>['z'+i,w]))}),por=s=>[{...M.pokarmy[0],szt:s}],no3=(d,v,x)=>({t:T-d*D,typ:'pomiar',no3:v,...x});
 const z1={...A0,pokarmy:por(1/3),ile:8,hist:hist({t:T-4*D,pola:{pokarmy:por(1/3)}},{t:T-2*D,pola:{ile:8}},{t:T-D,us:true,pola:{ile:99}})};

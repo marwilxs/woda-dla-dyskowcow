@@ -1,0 +1,93 @@
+// Testy Zoolek Aquatest: kroki z instrukcji producenta oraz odczyt koloru ze zdjęcia. Bez dostępu do strony, sprawdza to test.js.
+// Źródło kroków: karty na https://zoolek.pl/biblioteka/, sprawdzone 27.12.2026. Skala NH₃ pochodzi ze zdjęcia skali z zestawu.
+if (typeof Jezyk === 'undefined') Object.assign(globalThis, { Jezyk: require('./jezyk.js') }, { tl: require('./jezyk.js').tl }); // testy w Node
+const Testy = (() => {
+  const PDF = 'https://zoolek.pl/wp-content/uploads/2021/';
+  const co = (od, doo, krok) => Array.from({ length: Math.round((doo - od) / krok) + 1 }, (_, i) => Math.round((od + i * krok) * 100) / 100);
+  const PLUCZ = ['plucz'], CIEMNA = tl('barwa zmieni się z różowej na niebieską, jak na wzorcu');
+  const KOMP = tl('Ustaw obie otwarte fiolki w statywie: próbkę z odczynnikiem nad białym polem, samą wodę nad kolorowym. Przesuwaj, aż barwy się zrównają.');
+  const GORA = tl('Trzymaj otwartą fiolkę około 2 cm nad białym papierem skali, patrz z góry w świetle dziennym i porównaj z polami.');
+  const LUG = tl('Odczynnik 1 zawiera wodorotlenek sodu. Chroń oczy i skórę.');
+  // kroki: ['woda', ml], ['krople', ile, odczynnik], ['proszek', odczynnik], ['czekaj', sekundy, ...], ['licz', odczynnik, do kiedy, licznik], ['czytaj', opis], ['opis', tekst]
+  // skala: wartości pól; bez niej użytkownik przepisuje liczby ze swojej skali. pewna = potwierdzona zdjęciem skali. k = pole w pomiarach.
+  const LISTA = [
+    { id: 'nh3', znak: 'NH₃', n: tl('Amoniak i amon'), k: 'nh4', j: 'mg/l', zakres: '0–10', grupa: 0, pdf: '01/1050_aquatest_NH3',
+      skala: [0, 1, 2, 3, 5, 7, 10], pewna: true, barwy: ['#e6e35a', '#a5df88', '#a4e3b9', '#8fdfc0', '#84dfca', '#1a8f92', '#0d5870'],
+      kroki: [PLUCZ, ['woda', 5], ['krople', 10, 1], ['krople', 7, 2], ['krople', 7, 3], ['czekaj', 300, 900], ['czytaj', tl('Patrz przez fiolkę w świetle dziennym i porównaj wodę z polami skali.')]],
+      uw: tl('Pięć minut wystarcza tylko powyżej 25°C, w chłodniejszym pokoju odczekaj 15 minut. Test pokazuje sumę NH₃ i NH₄, a toksyczny NH₃ aplikacja policzy z pH i temperatury.') },
+    { id: 'no2', znak: 'NO₂', n: tl('Azotyny'), k: 'no2', j: 'mg/l', zakres: '0–1,5', grupa: 0, pdf: '01/1030_aquatest_NO2', gora: true,
+      kroki: [PLUCZ, ['woda', 5], ['krople', 7, 1], ['czekaj', 15], ['krople', 7, 2], ['czekaj', 300], ['czytaj', GORA]],
+      uw: tl('Odczynniki mają mieć temperaturę pokojową. Według producenta powyżej 0,3 mg/l trzeba wymienić znaczną część wody.') },
+    { id: 'no3', znak: 'NO₃', n: tl('Azotany'), k: 'no3', j: 'mg/l', zakres: '0–150', grupa: 0, pdf: '01/1040_aquatest_NO3', gora: true,
+      kroki: [PLUCZ, ['woda', 10], ['krople', 7, 1], ['czekaj', 15], ['proszek', 2], ['czekaj', 60, null, tl('Wytrząsaj energicznie przez minutę.')], ['krople', 7, 3], ['czekaj', 300], ['czytaj', GORA]],
+      uw: tl('Wytrząsaj przez całą minutę. Do 40 mg/l producent uznaje wynik za nieszkodliwy dla ryb, ale plan dla dyskowców liczy się z niższym celem.') },
+    { id: 'ph', znak: 'pH', n: tl('Odczyn, dwa zakresy'), k: 'ph', j: '', zakres: '4,5–9,0', grupa: 0, pdf: '01/1020_aquatest_PHx2', koniec: '_instrukcja_uzytk_min.pdf',
+      skale: [[tl('Szeroki, 4,5–9,0'), co(4.5, 9, .5)], [tl('Dokładny, 6,0–8,0'), co(6, 8, .2)]],
+      kroki: [PLUCZ, ['woda', 5], ['krople', 3, tl('z wybranym wskaźnikiem')], ['czytaj', tl('Porównaj w świetle dziennym z paskiem skali dla tego samego wskaźnika.')]],
+      uw: tl('Zacznij od zakresu szerokiego. Dokładny ma sens tylko między 6,0 a 8,0, a przy niższym pH pokaże swoje najniższe pole.') },
+    { id: 'ghkh', znak: 'GH-KH', n: tl('Twardość ogólna i węglanowa'), j: '°n', zakres: tl('1 kropla = 1°'), grupa: 0, pdf: '01/1010_aquatest_KH_GH',
+      kroki: [PLUCZ, ['woda', 5], ['licz', 'KH', tl('barwa zmieni się z niebieskofioletowej na żółtozieloną'), 'a'], ['opis', tl('Umyj fiolkę i nabierz nową próbkę. Drugi pomiar rób odczynnikiem GH.')], ['licz', 'GH', tl('barwa zmieni się z różowej na zielonkawą'), 'b']],
+      licz: { a: 'KH', b: 'GH' }, proba: true, wynik: (l, m) => [['kh', 'KH', l.a * m, '°n'], ['gh', 'GH', l.b * m, '°n']],
+      uw: tl('Przy pH poniżej 6 pomiar KH nie ma sensu, bo wynik będzie bliski zera. Liczą się tylko pełne krople, bez pęcherzyków. Odczynnik GH jest palny.') },
+    { id: 'po4', znak: 'PO₄', n: tl('Fosforany'), k: 'po4', j: 'mg/l', zakres: '0–5', grupa: 0, pdf: '01/1060_aquatest_PO4', komp: true,
+      kroki: [PLUCZ, ['woda', 10, 2], ['krople', 10, 1], ['proszek', 2], ['czekaj', 600], ['czytaj', KOMP]],
+      uw: tl('Nie myj fiolek detergentem, bo może zawierać fosforany. Odczynnik 1 zawiera kwas siarkowy: chroń oczy i skórę.') },
+    { id: 'co2', znak: 'CO₂', n: tl('Dwutlenek węgla'), j: 'mg/l', zakres: tl('1 kropla = 2 mg/l'), grupa: 1, pdf: '01/1130_aquatest_CO2',
+      kroki: [PLUCZ, ['woda', 10], ['krople', 5, 1], ['licz', 2, tl('barwa będzie jak na polu III wzorca'), 'a']],
+      licz: { a: 'CO₂' }, wynik: l => [[null, 'CO₂', l.a * 2, 'mg/l']],
+      uw: tl('Pole II oznacza, że koniec jest blisko. Fiolet z pola IV to za dużo kropli, wtedy powtórz test.') },
+    { id: 'fe', znak: 'Fe', n: tl('Żelazo'), j: 'mg/l', zakres: '0,1–1,5', grupa: 1, pdf: '01/1100_aquatest_Fe', komp: true,
+      kroki: [PLUCZ, ['woda', 15, 2], ['proszek', ''], ['czekaj', 600], ['czytaj', KOMP]], uw: tl('Łyżeczka musi być sucha. Producent zaleca 0,2–0,5 mg/l dla roślin.') },
+    { id: 'k', znak: 'K', n: tl('Potas'), j: 'mg/l', zakres: '3–25', grupa: 1, pdf: '01/1120_aquatest_K', reczny: true,
+      kroki: [PLUCZ, ['woda', 5], ['proszek', ''], ['czekaj', 60], ['opis', tl('Postaw drugą fiolkę na czarnym punkcie i wkraplaj do niej mętny roztwór pipetą, aż punkt zniknie, gdy patrzysz z góry.')], ['czytaj', tl('Odczytaj mg/l z podziałki na fiolce, na wysokości płynu.')]],
+      uw: tl('Gdy płynu braknie, jest poniżej 5 mg/l: powtórz z 10 ml wody i 2 łyżeczkami. Powyżej 25 mg/l weź 1 ml wody z akwarium, dopełnij do 5 ml wodą demineralizowaną z zestawu i pomnóż wynik przez 5. Amon zawyża wynik.') },
+    { id: 'camg', znak: 'Ca-Mg', n: tl('Wapń i magnez, woda słodka'), j: 'mg/l', zakres: tl('liczenie kropli'), grupa: 1, pdf: '01/1140_aquatest_CaMg',
+      kroki: [PLUCZ, ['woda', 5], ['krople', 10, 1], ['proszek', 2], ['licz', 3, CIEMNA, 'a'], ['opis', tl('Umyj i osusz fiolkę, nabierz nowe 5 ml.')], ['krople', 10, 4], ['proszek', 5], ['licz', 3, CIEMNA, 'b']],
+      licz: { a: 'A', b: 'B' }, wynik: l => [[null, 'Ca', l.b * 5, 'mg/l'], [null, 'Mg', (l.a - l.b) * 3, 'mg/l'], ['gh', 'GH', l.a * .7, '°n']],
+      uw: tl('Zmętnienie po odczynnikach 4 i 5 nie zmienia wyniku.') },
+    { id: 'mn', znak: 'Mn', n: tl('Mangan'), j: 'mg/l', zakres: '0–1', grupa: 1, pdf: '02/1150_aquatest_Mn', koniec: '_instrukcja_001.pdf', komp: true,
+      kroki: [PLUCZ, ['woda', 15, 2], ['proszek', 1], ['krople', 10, 2], ['krople', 10, 3], ['krople', 10, 4], ['czekaj', 300], ['czytaj', KOMP]], uw: tl('W akwarium roślinnym typowe jest około 0,1 mg/l.') },
+    { id: 'cu', znak: 'Cu', n: tl('Miedź'), j: 'mg/l', zakres: '0–2,5', grupa: 2, pdf: '01/1070_aquatest_Cu', gora: true,
+      kroki: [PLUCZ, ['woda', 10], ['krople', 10, 1], ['krople', 10, 2], ['czekaj', 600], ['czytaj', GORA]],
+      uw: tl('Przydaje się przy leczeniu miedzią i przy wodzie z miedzianych rur. Za dużo miedzi jest trujące dla ryb.') },
+    { id: 'ph79', znak: 'pH', n: tl('Odczyn 7,4–9,0'), k: 'ph', j: '', zakres: '7,4–9,0', grupa: 2, pdf: '01/1110_aquatest_PH_7_9', komp: true, skala: co(7.4, 9, .2),
+      kroki: [PLUCZ, ['woda', 5, 2], ['krople', 4, tl('ze wskaźnikiem')], ['czytaj', KOMP]], uw: tl('To test do wody morskiej i pielęgnic z Malawi. Skala ma osobne liczby dla wody słodkiej i morskiej. Do dyskowców wybierz pH z dwoma zakresami.') },
+    { id: 'ca', znak: 'Ca', n: tl('Wapń, woda morska'), j: 'mg/l', zakres: tl('1 kropla = 20 mg/l'), grupa: 2, pdf: '01/1080_aquatest_Ca',
+      kroki: [PLUCZ, ['woda', 5], ['krople', 20, 1], ['proszek', 2], ['licz', 3, CIEMNA, 'a']], licz: { a: 'Ca' }, wynik: l => [[null, 'Ca', l.a * 20, 'mg/l']], uw: LUG },
+    { id: 'mg', znak: 'Mg', n: tl('Magnez, woda morska'), j: 'mg/l', zakres: tl('liczenie kropli'), grupa: 2, pdf: '01/1090_aquatest_Mg',
+      kroki: [PLUCZ, ['woda', 3], ['krople', 10, 1], ['proszek', 2], ['licz', 3, CIEMNA, 'a'], ['opis', tl('Umyj fiolkę i nabierz nowe 3 ml.')], ['krople', 10, 4], ['proszek', 5], ['licz', 3, CIEMNA, 'b']],
+      licz: { a: 'A', b: 'B' }, wynik: l => [[null, 'Mg', (l.b - l.a) * 40, 'mg/l']], uw: LUG },
+  ];
+  const GRUPY = [tl('Dla dyskowców'), tl('Dla roślin'), tl('Leczenie i woda morska')];
+  const instrukcja = t => PDF + t.pdf + (t.koniec || '_instrukcja_uzytk.pdf');
+
+  // ── Odczyt koloru ─────────────────────────────────────────
+  // Każdy kolor dzielimy przez biel papieru obok niego, więc cień i lekki odcień światła się znoszą. Porównanie w Lab.
+  const P3 = [[.4865709, .2656677, .1982173], [.2289746, .6917385, .0792869], [0, .0451134, 1.0439444]], SRGB = [[.4123908, .3575843, .1804808], [.2126390, .7151687, .0721923], [.0193308, .1191948, .9505322]];
+  const lin = c => c.map(v => ((v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4));
+  function lab(c, biel, p3) {
+    const M = p3 ? P3 : SRGB, w = lin(biel), n = lin(c).map((v, i) => Math.min(v / w[i], 1.2));
+    const [x, y, zz] = M.map(r => { const v = (r[0] * n[0] + r[1] * n[1] + r[2] * n[2]) / (r[0] + r[1] + r[2]); return v > .008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116; });
+    return [116 * y - 16, 500 * (x - y), 200 * (y - zz)];
+  }
+  const jasnosc = c => { const l = lin(c); return .2126 * l[0] + .7152 * l[1] + .0722 * l[2]; };
+  // pola: kolory pól od lewej, biele: papier między sąsiednimi polami (o jeden mniej), fiolka i bielF. Kolory 0–255.
+  // Zwraca { blad } albo { poz, od, do, rozn, pewnosc }; poz 3,5 = w połowie między polem 3 i 4 (liczonymi od zera). Progi to propozycje.
+  function odczyt({ pola, biele, fiolka, bielF, p3 }) {
+    const n = pola.length;
+    if (biele.some((b, i) => jasnosc(b) < .06)) return { blad: 'ciemno' };
+    if (biele.some((b, i) => jasnosc(b) < .95 * Math.max(jasnosc(pola[i]), jasnosc(pola[i + 1])))) return { blad: 'biel' };
+    const swiatlo = Math.min(...biele.map(b => { const l = lin(b); return Math.min(...l) / Math.max(...l); }));
+    if (swiatlo < .55) return { blad: 'swiatlo' };
+    if (jasnosc(fiolka) < .004) return { blad: 'ciemno' };
+    const L = pola.map((c, i) => { const s = [biele[i - 1], biele[i]].filter(Boolean); return lab(c, [0, 1, 2].map(k => s.reduce((a, b) => a + b[k], 0) / s.length), p3); }), v = lab(fiolka, bielF, p3);
+    const odl = [];
+    for (let i = 0; i < n - 1; i++) for (let k = 0; k <= 20; k++) if (k < 20 || i === n - 2) { const t = k / 20; odl.push([i + t, Math.hypot(...v.map((q, j) => q - L[i][j] - t * (L[i + 1][j] - L[i][j])))]); }
+    const [poz, rozn] = odl.reduce((a, b) => (b[1] < a[1] ? b : a)), blisko = odl.filter(o => o[1] <= rozn * 1.15 + 2).map(o => o[0]);
+    return { poz, rozn, od: Math.floor(Math.min(...blisko)), do: Math.ceil(Math.max(...blisko)), pewnosc: rozn > 16 || swiatlo < .7 ? 'niska' : rozn > 8 ? 'srednia' : 'dobra' };
+  }
+  // „0 0,1 0,2” albo „0; 0,1; 0,2” → liczby rosnąco, inaczej null
+  const wartosci = t => { const l = String(t).trim().split(/[\s;|]+/).filter(Boolean).map(x => Number(x.replace(',', '.'))); return l.length > 2 && l.length < 21 && l.every((x, i) => isFinite(x) && x >= 0 && (!i || x > l[i - 1])) ? l : null; };
+  return { LISTA, GRUPY, instrukcja, odczyt, wartosci };
+})();
+if (typeof module !== 'undefined') module.exports = Testy;

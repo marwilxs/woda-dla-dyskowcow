@@ -56,7 +56,7 @@ Teksty w kodzie są po polsku i przechodzą przez ``tl`...` ``. Po dodaniu lub z
 | `akwaria.js` | gotowe zbiorniki Diversa i Aquael |
 | `sponsorzy.js` | sponsorzy i partnerzy PKMD, dobór ich produktów |
 | `logo-*.webp` | loga ze strony pkmd.pl |
-| `testy.js` | testy Zooleka: kroki z kart producenta, skale, porównanie kolorów |
+| `testy.js` | testy Zooleka: kroki z kart producenta, skale, porównanie kolorów, opisy do Wiedzy |
 | `testy-ekran.js` | ekran testów (`#testy`), zdjęcie i znaczniki; zdjęcie nie opuszcza urządzenia |
 | `app.js` | ekran, formularze, wykresy i zapis |
 | `chmura.js` | logowanie i zapis w Firestore |

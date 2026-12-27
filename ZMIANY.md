@@ -2,6 +2,12 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 3.1 (27 grudnia 2026)
+
+- w Wiedzy są opisy wszystkich 15 testów Zoolek: co mówi wynik, zakres, próbka, czas i kolory skali, z przejściem do testu krok po kroku
+- osobny wpis o tym, jak mierzyć dokładnie
+- szukanie w Wiedzy rozumie „no3” i „nh4” wpisane zwykłymi cyframi
+
 ## 3.0.1 (27 grudnia 2026)
 
 - test GH-KH pokazuje przy liczniku kropli zmianę barwy z wzorca w zestawie

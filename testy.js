@@ -65,6 +65,41 @@ const Testy = (() => {
   const GRUPY = [tl('Dla dyskowców'), tl('Dla roślin'), tl('Leczenie i woda morska')];
   const instrukcja = t => PDF + t.pdf + (t.koniec || '_instrukcja_uzytk.pdf');
 
+  // ── Baza wiedzy ───────────────────────────────────────────
+  // Co mówi wynik, według ulotek producenta. Zakresy, próbki, czasy i kolory biorą się z LISTA, więc opis nie rozjedzie się z testem.
+  const OPISY = {
+    nh3: tl('Amoniak i amon powstają z resztek pokarmu i odchodów. Poniżej pH 7 prawie wszystko to mało szkodliwy amon, a przy wyższym pH i w cieplejszej wodzie przybywa trującego amoniaku. Producent uznaje sumę powyżej 0,5 mg/l za potencjalne zagrożenie, więc przy takim wyniku nie podnoś pH.'),
+    no2: tl('Azotyny powstają z amoniaku, gdy filtr jest niedojrzały albo bakterie zniszczył lek. Według producenta poniżej 0,1 mg/l nie ma zagrożenia dla ryb słodkowodnych, a powyżej 1 mg/l zagrożone jest życie nawet dużych ryb. Aplikacja ostrzega wcześniej, już powyżej 0,01 mg/l.'),
+    no3: tl('Azotany to końcowy produkt rozkładu białka, a usuwa je głównie podmiana. Producent podaje, że od 40 do 80 mg/l rosną glony, od 80 mg/l azotany zaczynają szkodzić rybom, a powyżej 150 mg/l są niebezpieczne.'),
+    ph: tl('pH mówi, czy woda jest kwaśna, czy zasadowa. Od niego zależy, ile amonu zamieni się w trujący amoniak, dlatego mierz go razem z NH₃. Zakres szeroki ma dokładność 0,5, a dokładny 0,2. Nie zmieniaj pH gwałtownie.'),
+    ghkh: tl('GH to wapń i magnez, KH to węglany, które trzymają stałe pH. Producent zaleca KH co najmniej 3°, żeby pH było stabilne. Woda do 5° GH jest bardzo miękka, od 5 do 10° miękka, a od 10 do 15° średnio twarda.'),
+    po4: tl('W czystych wodach naturalnych fosforanów jest 0,01–0,08 mg/l, w akwarium zwykle dużo więcej, bo dostarcza ich pokarm. Nie szkodzą rybom wprost, ale sprzyjają glonom. Producent zaleca w wodzie słodkiej najwyżej 1 mg/l.'),
+    co2: tl('Rośliny pobierają CO₂ w świetle. Producent podaje 15–30 mg/l jako najlepszy zakres dla roślin, ale za dużo szkodzi rybom. Przy pH od 8,3 w górę pomiar nie ma sensu, bo CO₂ prawie nie ma.'),
+    fe: tl('Niedobór żelaza hamuje wzrost roślin i żółkną im liście. Powyżej 1 mg/l żelazo staje się niebezpieczne dla ryb. Przy nawożeniu producent radzi mierzyć je co najmniej raz w tygodniu.'),
+    k: tl('Brak potasu widać najpierw na starych liściach: żółkną i robią się w nich dziury. Większości roślin wystarcza 10–20 mg/l.'),
+    camg: tl('Przydaje się przy bardzo miękkiej wodzie i wodzie z RO. Producent podaje dla akwarium roślinnego co najmniej 5 mg/l magnezu i około 5 razy więcej wapnia niż magnezu. Test wylicza też GH.'),
+    mn: tl('Mangan to mikroelement. Jego niedobór pogarsza kwitnienie i kolory niektórych roślin. Producent podaje, że manganu powinno być 3–5 razy mniej niż żelaza.'),
+    cu: tl('Miedź jest w wielu lekach na pierwotniaki. Część wytrąca się w twardej wodzie i może później wrócić do wody, dlatego w czasie leczenia mierz ją na bieżąco. Krewetki i ślimaki źle ją znoszą nawet w dawkach leczniczych.'),
+    ph79: tl('W akwarium morskim pH powinno mieścić się w granicach 7,9–8,4. Dokładność testu to 0,2.'),
+    ca: tl('Z wapnia budują szkielety koralowce i małże. Naturalna woda morska ma go 400–450 mg/l.'),
+    mg: tl('Magnez pomaga koralowcom pobierać wapń. Naturalna woda morska ma go około 1200 mg/l.'),
+  };
+  const TYTULY = [tl('Testy Zoolek dla dyskowców: NH₃, NO₂, NO₃, pH, GH-KH, PO₄'), tl('Testy Zoolek dla roślin: CO₂, Fe, K, Ca-Mg, Mn'), tl('Testy Zoolek do leczenia i wody morskiej: Cu, pH 7,4–9,0, Ca, Mg')];
+  const liczby = s => (Jezyk.kod === 'en' ? s.replace(/(\d),(\d)/g, '$1.$2') : s);
+  const minuty = s => (s < 60 ? tl`${s} s` : tl`${s / 60} min`);
+  const pasek = (l, b, kr) => `<div class="t-pasek" aria-hidden="true">${l.map((v, i) => `<span><i style="background:${b[i]}"></i>${kr && i === 0 ? esc(liczby(kr[0])) : kr && i === l.length - 1 ? esc(liczby(kr[1])) : Jezyk.pole(v)}</span>`).join('')}</div>`;
+  const esc = s => s.replace(/</g, '&lt;');
+  function opis(t) {
+    const w = t.kroki.find(k => k[0] === 'woda'), cz = t.kroki.filter(k => k[0] === 'czekaj').sort((a, b) => b[1] - a[1])[0], pr = `${w[2] ? w[2] + ' × ' : ''}${w[1]} ml`;
+    const dane = [/^[\d,–]+$/.test(t.zakres) ? tl`Zakres: ${liczby(t.zakres) + (t.j ? ' ' + t.j : '')}` : t.zakres, tl`Próbka: ${pr}`, cz && tl`Czekanie: ${cz[2] ? `${cz[1] / 60}–${minuty(cz[2])}` : minuty(cz[1])}`].filter(Boolean);
+    return `<h3 class="t-op">${t.znak} <span>${t.n}</span></h3><p class="t-dane">${dane.map(x => `<span>${x}</span>`).join('')}</p>${t.barwy ? pasek(t.skala, t.barwy) : ''}${(t.skale || []).map(s => pasek(s[1], s[2], s[3])).join('')}<p>${OPISY[t.id]}</p><p>${[t.przed, t.uw].filter(Boolean).map(esc).join(' ')}</p><p><a href="#testy/${t.id}">${tl('Zrób test krok po kroku')}</a></p>`;
+  }
+  const wiedza = () => [
+    { t: tl('Testy Zoolek: jak mierzyć dokładnie'), d: tl('Testy Zoolek'), z: [[tl('Zoolek: karty testów'), 'https://zoolek.pl/biblioteka/']],
+      h: tl`<ul><li>Przepłucz fiolkę i strzykawkę trzykrotnie badaną wodą. Odmierz próbkę dokładnie, bez pęcherzyków w strzykawce.</li><li>Woda i odczynniki powinny mieć temperaturę pokojową.</li><li>Krople mają wpadać prosto do wody, a nie spływać po ściance. Niepełną kroplę usuń z zakraplacza bibułą.</li><li>Kolor porównuj w świetle dziennym i dopiero po czasie podanym w teście.</li><li>Po pomiarze umyj fiolki samą wodą, bez detergentu, i osusz.</li><li>Trzymaj zestawy w ciemnym i chłodnym miejscu, z dala od dzieci. Ulotka GH-KH podaje, że w 5–10°C odczynniki wytrzymują dłużej.</li></ul><h3>Trzy sposoby odczytu</h3><ul><li><b>Skala barw:</b> dodajesz odczynniki, czekasz i porównujesz kolor wody z polami.</li><li><b>Dwie fiolki:</b> druga, z samą wodą, stoi na kolorowym polu, więc naturalny kolor wody nie przeszkadza.</li><li><b>Liczenie kropli:</b> dodajesz po jednej kropli, aż barwa się zmieni, a liczba kropli daje wynik.</li></ul><p><a href="#testy">Zobacz wszystkie testy krok po kroku</a></p>` },
+    ...TYTULY.map((tyt, g) => { const l = LISTA.filter(t => t.grupa === g); return { t: tyt, d: tl('Testy Zoolek'), h: l.map(opis).join(''), z: l.map(t => [`Aquatest ${t.id === 'ph79' ? 'pH ' + liczby(t.zakres) : t.znak}`, instrukcja(t)]) }; }),
+  ];
+
   // ── Odczyt koloru ─────────────────────────────────────────
   // Każdy kolor dzielimy przez biel papieru obok niego, więc cień i lekki odcień światła się znoszą. Porównanie w Lab.
   const P3 = [[.4865709, .2656677, .1982173], [.2289746, .6917385, .0792869], [0, .0451134, 1.0439444]], SRGB = [[.4123908, .3575843, .1804808], [.2126390, .7151687, .0721923], [.0193308, .1191948, .9505322]];
@@ -92,6 +127,6 @@ const Testy = (() => {
   }
   // „0 0,1 0,2” albo „0; 0,1; 0,2” → liczby rosnąco, inaczej null
   const wartosci = t => { const l = String(t).trim().split(/[\s;|]+/).filter(Boolean).map(x => Number(x.replace(',', '.'))); return l.length > 2 && l.length < 21 && l.every((x, i) => isFinite(x) && x >= 0 && (!i || x > l[i - 1])) ? l : null; };
-  return { LISTA, GRUPY, instrukcja, odczyt, wartosci };
+  return { LISTA, GRUPY, instrukcja, odczyt, wartosci, wiedza };
 })();
 if (typeof module !== 'undefined') module.exports = Testy;

@@ -1,5 +1,5 @@
 {
-const G = Grafika, S = Silnik, D = S.DZIEN, $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
+const G = Grafika, S = Silnik, C = Cofanie, D = S.DZIEN, $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const f = (v, m = 1) => (S.jest(v) ? Jezyk.liczba(v, m) : '–');
 const liczba = v => { const t = String(v ?? '').trim().replace(/\s/g, '').replace(',', '.'); const n = t === '' ? NaN : Number(t); return isFinite(n) && n >= 0 ? n : null; };
@@ -17,8 +17,10 @@ const POZ = { alarm: tl('Pilne'), uwaga: tl('Uwaga'), info: tl('Warto wiedzieć'
 const st = { zb: [], wp: [], id: null, zrodlo: null, gotZ: false, gotW: false, gotO: true, edyt: null, osoby: [], kody: [] };
 let kolZ = null, kolW = null, tInfo;
 const pam = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
-const info = t => { const d = $('#dlg').open && $('#d-blad'); if (d) return void (d.textContent = t); const e = $('#info'); // komunikat pod otwartym oknem byłby zasłonięty
-  e.textContent = t; e.hidden = false; clearTimeout(tInfo); tInfo = setTimeout(() => (e.hidden = true), 3500); };
+let cofnijTo = null; // co zrobi przycisk „Cofnij” w komunikacie
+const info = (t, cofnij = null) => { const d = $('#dlg').open && $('#d-blad'); if (d) return void (d.textContent = t); const e = $('#info'); // komunikat pod otwartym oknem byłby zasłonięty
+  e.textContent = t; cofnijTo = cofnij; if (cofnij) e.insertAdjacentHTML('beforeend', tl('<button type="button" data-a="cofnij-to">Cofnij</button>')); e.classList.toggle('zcof', !!cofnij);
+  e.hidden = false; clearTimeout(tInfo); tInfo = setTimeout(() => (e.hidden = true), cofnij ? 12000 : 3500); };
 const stan = t => ($('#stan').textContent = t);
 const z = () => st.zb.find(a => a.id === st.id);
 const wp = () => st.wp.filter(w => w.aq === st.id);
@@ -27,7 +29,25 @@ const cudze = new Map(); // id właściciela → { zb, wp, osoby, nasluch, stop 
 const podglad = () => z()?._rola === 'podglad';
 const nowyId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const blad = e => { stan(tl('Nie zapisano')); info(e?.code === 'permission-denied' ? tl('Nie masz prawa do tej zmiany.') : e?.code === 'quota_exceeded' ? tl('Brak miejsca na nowe wpisy. Usuń stare z dziennika.') : tl('Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie.')); };
-const lokalnie = () => pam.set('dyskowce-dane', { zb: st.zb, wp: st.wp });
+// Zapamiętane stany nie mogą zabrać miejsca samym danym
+const lokalnie = () => { const d = { zb: st.zb, wp: st.wp }; if (pam.set('dyskowce-dane', d)) return true; try { localStorage.removeItem('dyskowce-zmiany'); } catch {} return pam.set('dyskowce-dane', d); };
+
+// ── Zapamiętywanie stanu przed zmianą ───────────────────────
+// Bez konta zdarzenia są w przeglądarce, z kontem w akwaria/<właściciel>/zmiany. Jeśli się nie zapiszą, sama zmiana i tak działa.
+let ostZd = 0; // każde zdarzenie ma inny czas, więc kolejność jest pewna
+function zapamietaj(a, co, przed, typ) {
+  const e = { id: nowyId(), t: (ostZd = Math.max(Date.now(), ostZd + 1)), aq: a.id, co, ...(typ ? { typ } : {}), ...(konto ? { kto: konto.uid } : {}), ...(a._wl ? { ktoN: cudze.get(a._wl)?.ja?.nazwa || '' } : {}), przed: structuredClone(przed) };
+  if (st.zrodlo !== 'db') { let l = [...C.swieze(pam.get('dyskowce-zmiany') || [], Date.now()), e].slice(-1000); while (l.length && !pam.set('dyskowce-zmiany', l)) l = l.slice(Math.ceil(l.length / 2)); }
+  else if (chmura) chmura.zapamietaj(a._wl || konto.uid, e);
+  return e;
+}
+const zapomnij = e => { if (e && st.zrodlo === 'db' && chmura && e.kto === konto?.uid && !e.ktoN) chmura.zapomnij(konto.uid, e.id); }; // zmiana się nie udała
+const wczytajZmiany = async () => C.swieze(st.zrodlo === 'db' ? (chmura ? await chmura.zmiany(konto.uid, Date.now() - C.DNI * D) : []) : pam.get('dyskowce-zmiany') || [], Date.now()).sort((x, y) => y.t - x.t);
+// Każda zmiana pól akwarium przechodzi tędy, żeby poprzednie wartości dało się przywrócić
+function zmienZb(id, pola, co = 'dane') {
+  const a = st.zb.find(q => q.id === id), { zb } = C.obecne(a, [], { zb: pola }), e = Object.keys(zb).length ? zapamietaj(a, co, { zb }) : null;
+  st.zb = st.zb.map(q => (q.id === id ? naloz(q, pola) : q)); zapiszPola(id, pola); return e;
+}
 
 const czeka = {}; // zmienione pola akwariów, zapisywane po kolei
 let pisze = false, tZapis;
@@ -57,25 +77,87 @@ function zmien(pola, { t = Date.now(), uw = '', auto = false } = {}) {
     upd['hist.' + id] = { t: lacz ? ost.t : t, pola: lacz ? { ...ost.pola, ...dane } : dane, ...(uw ? { uw } : {}), ...(auto ? { auto } : {}), ...(ja ? { kto: ja } : {}), ...(a._wl ? { ktoN: cudze.get(a._wl)?.ja?.nazwa || '' } : {}) };
     const teraz = S.polaNa(naloz(a, upd), Infinity); for (const k of Object.keys(dane)) upd[k] = teraz[k] ?? null; // zmiana z wcześniejszą datą nie przykrywa późniejszej
   }
-  st.zb = st.zb.map(q => (q.id === a.id ? naloz(q, upd) : q)); zapiszPola(a.id, upd);
+  zmienZb(a.id, upd);
 }
 function cofnijZmiane(id) {
   const a = z(), w = a.hist?.[id]; if (!w || w.pierw) return; const upd = { ['hist.' + id]: { ...w, us: true } }, teraz = S.polaNa(naloz(a, upd), Infinity);
   for (const k of Object.keys(w.pola)) upd[k] = teraz[k] ?? null;
-  st.zb = st.zb.map(q => (q.id === a.id ? naloz(q, upd) : q)); zapiszPola(a.id, upd); formularze(); rysuj(); info(tl('Zmiana cofnięta.'));
+  const e = zmienZb(a.id, upd, 'hist'); formularze(); rysuj(); info(tl('Zmiana cofnięta.'), e && (() => cofnijZdarzenie(e)));
 }
 async function zapiszWpis(w) {
   const id = w.id || nowyId(), stary = st.wp.find(q => q.id === id), dane = { ...w }; delete dane.id;
   if (stary) for (const k of ['kto', 'ktoN']) if (stary[k]) dane[k] = stary[k]; // autor zostaje także po poprawce
   if (!stary && konto) Object.assign(dane, { kto: konto.uid }, z()?._wl ? { ktoN: cudze.get(z()._wl)?.ja?.nazwa || '' } : {});
+  const zd = zapamietaj(st.zb.find(a => a.id === dane.aq), stary ? 'popraw' : 'dodaj', { wp: { [id]: C.bezId(stary) } }, dane.typ);
   const byl = st.wp; st.wp = [...st.wp.filter(q => q.id !== id), { ...dane, id }]; rysuj();
   if (st.zrodlo !== 'db') { if (!lokalnie()) info(tl('Ta przeglądarka blokuje zapis, wpis zniknie po zamknięciu.')); return true; }
-  try { await kolekcje(dane.aq).wp.doc(id).set(dane); return true; } catch (e) { st.wp = byl; rysuj(); blad(e); return false; }
+  try { await kolekcje(dane.aq).wp.doc(id).set(dane); return true; } catch (e) { zapomnij(zd); st.wp = byl; rysuj(); blad(e); return false; }
 }
 async function usunWpis(id) {
-  const byl = st.wp, aq = byl.find(w => w.id === id)?.aq; st.wp = st.wp.filter(w => w.id !== id); rysuj();
+  const byl = st.wp, w = byl.find(q => q.id === id); if (!w) return;
+  const zd = zapamietaj(st.zb.find(a => a.id === w.aq), 'usun', { wp: { [id]: C.bezId(w) } }, w.typ); st.wp = st.wp.filter(q => q.id !== id); rysuj();
+  if (st.zrodlo !== 'db') lokalnie();
+  else try { await kolekcje(w.aq).wp.doc(id).delete(); } catch (e) { zapomnij(zd); st.wp = byl; rysuj(); return blad(e); }
+  info(tl('Wpis usunięty.'), () => cofnijZdarzenie(zd));
+}
+async function usunAkwarium() {
+  const { id, ...akw } = z(), moje = st.wp.filter(w => w.aq === id); if (akw._wl) return; delete czeka[id];
+  const zd = zapamietaj(z(), 'usunAkw', { akw, wp: Object.fromEntries(moje.map(w => [w.id, C.bezId(w)])) });
+  if (st.zrodlo === 'db') try { await kolZ.doc(id).delete(); for (const w of moje) await kolW.doc(w.id).delete(); } catch (x) { return blad(x); }
+  st.zb = st.zb.filter(q => q.id !== id); st.wp = st.wp.filter(w => w.aq !== id); st.doPrzywr = true; if (st.zrodlo !== 'db') lokalnie(); location.hash = 'dzis'; wybierz(st.zb[0]?.id ?? null); info(tl('Akwarium usunięte.'), () => przywrocAkwarium(zd));
+}
+// ── Przywracanie wcześniejszego stanu ───────────────────────
+// Zapis bezpośredni, z pominięciem dziennika autora: wpisy wracają dokładnie takie, jakie były
+async function zapiszRazem(a, lista) {
   if (st.zrodlo !== 'db') return void lokalnie();
-  try { await kolekcje(aq).wp.doc(id).delete(); } catch (e) { st.wp = byl; rysuj(); blad(e); }
+  if (chmura) return chmura.razem(a._wl || konto.uid, lista);
+  for (const [co, id, d, jak] of lista) { const x = kolekcje(a.id)[co === 'zbiorniki' ? 'zb' : 'wp'].doc(id); await (d === null ? x.delete() : jak === 'update' ? x.update(d) : x.set(d)); }
+}
+async function przywroc(aq, zdarzenia, co = 'przywroc') {
+  const a = st.zb.find(q => q.id === aq); if (!a) return null; const W = st.wp.filter(w => w.aq === aq), r = C.roznice(a, W, zdarzenia); if (C.puste(r)) return null;
+  const zd = zapamietaj(a, co, C.obecne(a, W, r)), byl = { zb: st.zb, wp: st.wp }, zaleglo = czeka[aq], pola = { ...zaleglo, ...r.zb }; delete czeka[aq];
+  if (st.szk?.aq === aq) st.szk = null; if (st.edyt?.id in r.wp) { st.edyt = null; szkic = null; }
+  st.zb = st.zb.map(q => (q.id === aq ? naloz(q, r.zb) : q)); st.wp = [...st.wp.filter(w => !(w.id in r.wp)), ...Object.entries(r.wp).filter(([, w]) => w).map(([id, w]) => ({ ...w, id }))]; formularze(); rysuj();
+  try { await zapiszRazem(a, [...(Object.keys(pola).length ? [['zbiorniki', aq, pola, 'update']] : []), ...Object.entries(r.wp).map(([id, w]) => ['wpisy', id, w])]); } catch (e) { zapomnij(zd); Object.assign(st, byl); if (zaleglo) czeka[aq] = { ...zaleglo, ...czeka[aq] }; formularze(); rysuj(); blad(e); return null; }
+  if (r.zb.zapasy && !a._wl) for (const s of wLok(a)) if (s.id !== aq) zmienZb(s.id, { zapasy: structuredClone(r.zb.zapasy) }); // zapasy są wspólne dla lokalizacji
+  return zd;
+}
+async function cofnijZdarzenie(e) { const zd = await przywroc(e.aq, [e], 'cofnij'); if (zd) info(tl('Cofnięte.')); }
+async function przywrocAkwarium(e) {
+  if (st.zb.some(a => a.id === e.aq)) return; const [akw] = dopasujLok([{ ...e.przed.akw, id: e.aq }]), { id, ...dok } = akw, wpisy = Object.entries(e.przed.wp || {}), byl = { zb: st.zb, wp: st.wp };
+  st.zb = [...st.zb, akw]; st.wp = [...st.wp, ...wpisy.map(([i, w]) => ({ ...w, id: i }))]; location.hash = 'dzis'; wybierz(id);
+  try { await zapiszRazem(akw, [['zbiorniki', id, dok], ...wpisy.map(([i, w]) => ['wpisy', i, { ...w, aq: id }])]); info(tl('Akwarium wróciło razem z dziennikiem.')); } catch (x) { Object.assign(st, byl); wybierz(st.zb[0]?.id ?? null); blad(x); }
+}
+const COFANE = { dodaj: tl('Przed dodaniem wpisu'), popraw: tl('Przed poprawieniem wpisu'), usun: tl('Przed usunięciem wpisu'), dane: tl('Przed zmianą danych'), nazwa: tl('Przed zmianą nazwy'), hist: tl('Przed cofnięciem zmiany'), przywroc: tl('Przed przywróceniem stanu'), cofnij: tl('Przed użyciem „Cofnij”'), kopia: tl('Przed wczytaniem kopii') };
+const nazwaPola = k => (k === 'nazwa' ? tl('Nazwa akwarium') : k === 'zapasy' ? tl('Co mam w domu') : OPIS[k]?.[0] || '');
+const godzina = t => new Date(t).toLocaleTimeString(Jezyk.lokale, { hour: '2-digit', minute: '2-digit' });
+function opisZdarzenia(e) {
+  const id = Object.keys(e.przed.wp || {}); if (['dodaj', 'popraw', 'usun'].includes(e.co)) { const w = e.przed.wp[id[0]] || st.wp.find(q => q.id === id[0]) || stany.l.find(q => q.przed.wp?.[id[0]])?.przed.wp[id[0]]; return w ? opisWpisu({ ...w, aq: e.aq }) : ''; }
+  return [...new Set(Object.keys(e.przed.zb || {}).map(nazwaPola).filter(Boolean))].slice(0, 4).join(', ');
+}
+let stany = null; // otwarte okno: { l: zdarzenia akwarium od najnowszego, usun: usunięte akwaria, ile: ile pokazać, i: wybrane }
+async function oknoStany() {
+  oknoHtml('stany', tl('Przywróć wcześniejszy stan'), tl('<p style="margin:0">Wczytuję…</p>')); const okno = dlgW, aq = z()?._wl ? null : st.id;
+  let l; try { l = await wczytajZmiany(); } catch (e) { if (dlgW === okno) info(e?.code === 'permission-denied' ? tl('Zapamiętywanie zmian nie jest jeszcze włączone w bazie.') : tl('Nie udało się. Sprawdź internet i spróbuj ponownie.')); return; }
+  if (dlgW !== okno || !$('#dlg').open) return;
+  stany = { aq, l: l.filter(e => e.aq === aq && e.co !== 'usunAkw' && e.przed), usun: l.filter((e, i) => e.co === 'usunAkw' && e.przed?.akw && !st.zb.some(a => a.id === e.aq) && l.findIndex(q => q.co === e.co && q.aq === e.aq) === i), ile: 20 }; listaStanow();
+}
+function listaStanow() {
+  const { l, usun, ile, aq } = stany, od = t => l.filter(e => e.t >= t).length - 1, godz = od(Date.now() - 36e5), wczoraj = od(dzien0(Date.now())); let dzien = null;
+  const skroty = [[godz, tl('Stan sprzed godziny')], [wczoraj, tl('Stan z końca wczorajszego dnia')]].filter(([i]) => i >= 0 && i < l.length - 1); // tylko gdy pamięć sięga dalej niż ten moment
+  oknoHtml('stany', tl('Przywróć wcześniejszy stan'), `${aq ? tl`<p style="margin:0">Akwarium „${esc(z().nazwa)}”. Wybierz moment, a najpierw zobaczysz, co się zmieni. Pamiętam zmiany z ostatnich ${C.DNI} dni.</p>` : ''}${l.length ? `<div class="stany">${skroty.map(([i, n]) => `<button type="button" class="g" data-a="stan" data-i="${i}">${n}</button>`).join('')}${l.slice(0, ile).map((e, i) => {
+    const d = dzien0(e.t), nag = d === dzien ? '' : `<h3>${roznica(e.t) >= -1 ? kiedy(e.t) : esc(new Date(e.t).toLocaleDateString(Jezyk.lokale, { day: 'numeric', month: 'long' }))}</h3>`, op = opisZdarzenia(e), kto = autor(e); dzien = d;
+    return `${nag}<button type="button" data-a="stan" data-i="${i}"><b>${godzina(e.t)}</b><span>${COFANE[e.co] || COFANE.dane}${op || kto ? `<small>${esc([kto, op].filter(Boolean).join(' · '))}</small>` : ''}</span></button>`; }).join('')}${l.length > ile ? tl('<button type="button" data-a="stany-dalej">Pokaż starsze</button>') : ''}</div>` : aq ? tl('<p style="margin:0"><b>Nie ma jeszcze czego cofać.</b> Lista zapełni się po pierwszej zmianie.</p>') : ''}${usun.length ? tl`<div class="stany"><h3>Usunięte akwaria</h3>${usun.map((e, i) => tl`<button type="button" data-a="stan-akw" data-i="${i}"><b>${esc(e.przed.akw.nazwa)}</b><span>Przywróć<small>usunięte ${esc(dataKr(e.t))}</small></span></button>`).join('')}</div>` : ''}`);
+}
+function podgladStanu(i) {
+  const a = z(), e = stany.l[i], W = wp(), r = C.roznice(a, W, stany.l.slice(0, i + 1)), opis = w => `${dataKr(w.t)}, ${opisWpisu({ ...w, aq: a.id })}`; stany.i = i;
+  const hist = Object.keys(r.zb).filter(k => k.startsWith('hist.')), cofane = hist.filter(k => r.zb[k].us).length;
+  const poz = [...Object.keys(r.zb).filter(k => !k.startsWith('hist.')).map(k => [tl('Zmieni się'), k === 'nazwa' ? `${nazwaPola(k)}: ${a.nazwa} → ${r.zb[k]}` : (OPIS[k] && opisDanej(k, a[k], r.zb[k])) || nazwaPola(k)]),
+    ...Object.entries(r.wp).map(([id, w]) => { const t = W.find(q => q.id === id); return !w ? [tl('Zniknie'), opis(t)] : t ? [tl('Zmieni się'), `${opis(t)} → ${opis(w)}`] : [tl('Wróci'), opis(w)]; }),
+    ...(cofane ? [[tl('Historia zmian'), tl`wpisy oznaczone jako cofnięte: ${cofane}`]] : []), ...(hist.length > cofane ? [[tl('Historia zmian'), tl`wpisy, które wrócą: ${hist.length - cofane}`]] : [])];
+  const wstecz = tl('<button type="button" class="maly" data-a="stany-lista">Wybierz inny moment</button>'), kiedyT = `${roznica(e.t) >= -1 ? kiedy(e.t) + ', ' + godzina(e.t) : dataKr(e.t)}`;
+  oknoHtml('stan', tl`Stan: ${esc(kiedyT)}`, `<p style="margin:0">${COFANE[e.co] || COFANE.dane}.</p>${poz.length ? tl`<ul class="roznice">${poz.slice(0, 40).map(([n, t]) => `<li><b>${n}</b><span>${esc(t)}</span></li>`).join('')}</ul>${poz.length > 40 ? tl`<p style="margin:0">I jeszcze ${poz.length - 40}.</p>` : ''}<p class="maly2" style="margin:0">Dane pierwotne, lokalizacja i uprawnienia osób zostają bez zmian. Przywrócenie też można cofnąć.</p>` : tl('<p style="margin:0"><b>Ten stan jest taki sam jak obecny.</b></p>')}${wstecz}`, poz.length ? tl('Przywróć ten stan') : '');
+  $('#dlg').scrollTop = 0;
 }
 const NOWE = () => ({ nazwa: tl('Moje akwarium'), start: lokalna(Date.now()).slice(0, 10), dl: 120, szer: 50, wys: 50, netto: null, wystroj: 'ozdobne', podloze: '', rosliny: true, drewno: false, skaly: false, oslona: 'otwarte', pokojT: 22, pokojRH: 50, profil: 'dorosle', ile: 5, dlRyb: 12, inne: '', pokarmy: [{ typ: 'granulat', jak: 'g', g: 5, d: null, h: null, szt: 1, proc: null }], filtry: [{ typ: 'kubelek', nazwa: '', media: null, przeplyw: null, zmierzony: null }], prefiltr: false, napow: true, uv: false, gabkaDni: 7, prefDni: 30, kubDni: 150, metoda: 'sol', mineral: '', roEC: 10, miernik: 0.5, cele: {}, utw: Date.now() });
 // Gotowe modele akwariów
@@ -91,7 +173,7 @@ function oknoNazwy() {
 }
 function zmienNazwe(nazwa) {
   if (z()._wl) return info(tl('Nazwę zmienia tylko właściciel akwarium.'));
-  st.zb = st.zb.map(a => (a.id === st.id ? { ...a, nazwa } : a)); zapiszPola(st.id, { nazwa }); formularze(); rysuj();
+  zmienZb(st.id, { nazwa }, 'nazwa'); formularze(); rysuj();
 }
 async function dodaj(pola, lok) {
   const l = lokalizacje().find(q => q.id === (lok || (lokalizacje().length === 1 ? lokalizacje()[0].id : 'dom'))), zap = l?.akw.find(a => a.zapasy)?.zapasy;
@@ -244,7 +326,7 @@ const szkicA = () => (st.szk?.aq === st.id ? st.szk.a : null);
 function rFzb() {
   const b = z(), pierw = S.pierwotne(b)?.pola, sz = szkicA();
   const wiersz = k => { const v = OPIS[k][1](b[k]), p = pierw ? OPIS[k][1](pierw[k]) : v; if (!v && !p) return ''; const dop = [p !== v && tl`na początku: ${esc(p || tl('brak'))}`, k === 'dlRyb' && S.srednica(b, Date.now()) - b.dlRyb >= 0.3 && tl`dziś szacuję około ${f(S.srednica(b, Date.now()))} cm, bo ryby rosną`].filter(Boolean); return `<div><dt>${OPIS[k][0]}</dt><dd>${esc(v || tl('brak'))}${dop.map(x => `<small>${x}</small>`).join('')}</dd></div>`; };
-  $('#fzb').innerHTML = tl`<div class="rzad" style="margin-bottom:28px"><button class="g" data-a="ryby">Przybyło lub ubyło ryb</button><button data-a="sprzet">Wymiana innego sprzętu</button></div>${SEKCJE.map(([id, n, klucze, form, op]) => {
+  $('#fzb').innerHTML = tl`<div class="rzad" style="margin-bottom:28px"><button class="g" data-a="ryby">Przybyło lub ubyło ryb</button><button data-a="sprzet">Wymiana innego sprzętu</button>${b._wl ? '' : tl('<button data-a="stany">Przywróć wcześniejszy stan</button>')}</div>${SEKCJE.map(([id, n, klucze, form, op]) => {
     const otw = sz && st.szk.s === id, opis = op ? `<p class="maly2" id="${op}"></p>` : '';
     if (!otw) return tl`<fieldset id="f-${id}"><legend>${n}</legend>${klucze.map(wiersz).join('') ? `<dl class="dane">${klucze.map(wiersz).join('')}</dl>` : tl('<p>Nie podano.</p>')}${opis}<button data-a="akt" data-s="${id}" aria-label="Aktualizuj dane: ${n}">Aktualizuj dane</button></fieldset>`;
     zrF = sz; const tresc = form(sz); zrF = null;
@@ -335,7 +417,7 @@ document.addEventListener('change', e => {
   Object.assign(kop, zmiany);
   if (wSzkicu) { st.szk.a = kop; if (STRUKT.test(p)) { const id = el.id; rFzb(); document.getElementById(id)?.focus(); } return rysuj(); }
   zmien(zmiany, { auto: true });
-  if (g === 'zapasy') for (const s of wLok(kop)) if (s.id !== kop.id) { const zapasy = { ...s.zapasy, [ost]: v }; st.zb = st.zb.map(q => (q.id === s.id ? { ...q, zapasy } : q)); zapiszPola(s.id, { zapasy }); } // zapasy są wspólne dla lokalizacji
+  if (g === 'zapasy') for (const s of wLok(kop)) if (s.id !== kop.id) { zmienZb(s.id, { zapasy: { ...s.zapasy, [ost]: v } }); } // zapasy są wspólne dla lokalizacji
   if (p === 'metoda' && v === 'dom') wezZapasy();
   if (STRUKT.test(p)) { const id = el.id; formularze(); document.getElementById(id)?.focus(); }
   rysuj();
@@ -348,7 +430,13 @@ async function wczytajKopie(el) {
   const idOk = q => q && typeof q === 'object' && typeof q.id === 'string';
   if (!Array.isArray(d?.zb) || !Array.isArray(d?.wp) || !d.zb.every(a => idOk(a) && Array.isArray(a.pokarmy) && Array.isArray(a.filtry)) || !d.wp.every(w => idOk(w) && S.jest(w.t))) return info(tl('To nie jest kopia z tej aplikacji.'));
   const dodajDo = (stare, nowe) => [...stare.filter(a => !nowe.some(b => b.id === a.id)), ...nowe];
-  d.zb = dopasujLok(d.zb); st.zb = dodajDo(st.zb, d.zb); st.wp = dodajDo(st.wp, d.wp); const ok = lokalnie(); location.hash = 'dzis';
+  d.zb = dopasujLok(d.zb);
+  for (const a of st.zb) { // akwaria, które plik zastąpi
+    const n = d.zb.find(q => q.id === a.id), zb = {}, wpisy = Object.fromEntries(d.wp.filter(w => w.aq === a.id).map(w => [w.id, w])); if (!n && !Object.keys(wpisy).length) continue;
+    if (n) { for (const k of ['nazwa', 'zapasy', ...S.DANE]) zb[k] = n[k] ?? null; for (const k of new Set([...Object.keys(a.hist || {}), ...Object.keys(n.hist || {})])) zb['hist.' + k] = n.hist?.[k] ?? null; }
+    zapamietaj(a, 'kopia', C.obecne(a, st.wp, { zb, wp: wpisy }));
+  }
+  st.zb = dodajDo(st.zb, d.zb); st.wp = dodajDo(st.wp, d.wp); const ok = lokalnie(); location.hash = 'dzis';
   wybierz(d.zb[0]?.id ?? st.id); info(ok ? tl('Kopia wczytana.') : tl('Wczytane, ale przeglądarka blokuje zapis.'));
 }
 
@@ -462,7 +550,7 @@ function autor(w) {
 }
 function wezZapasy() { // akwarium bez własnej listy bierze ją z lokalizacji
   const a = z(), s = !a.zapasy && wLok(a).find(q => q.zapasy); if (!s) return;
-  const zapasy = structuredClone(s.zapasy); st.zb = st.zb.map(q => (q.id === a.id ? { ...q, zapasy } : q)); zapiszPola(a.id, { zapasy });
+  zmienZb(a.id, { zapasy: structuredClone(s.zapasy) });
 }
 function zmienLok(lok, lokN) {
   st.zb = st.zb.map(a => (a.id === st.id ? { ...a, lok, lokN } : a)); zapiszPola(st.id, { lok, lokN }); listaZb(); rysuj(); uzgodnij();
@@ -523,6 +611,11 @@ const OKNA = {
     try { await chmura.dolacz(kod, imie); st.nowy = true; $('#dlg').close(); location.hash = 'dzis'; info(tl('Gotowe. Wczytuję wspólne akwaria.')); } catch (e) { info(BLEDY_KODU[e?.powod] || (e?.code === 'permission-denied' ? tl('Nie udało się użyć tego kodu. Poproś o nowy.') : tl('Nie udało się. Sprawdź internet i spróbuj ponownie.'))); $('#d-ok').disabled = false; }
   },
   gotowe() { $('#dlg').close(); },
+  stany() {},
+  async stan() {
+    const { aq, l, i } = stany; if (aq !== st.id) return $('#dlg').close(); $('#d-ok').disabled = true; $('#dlg').close();
+    const zd = await przywroc(aq, l.slice(0, i + 1)); if (zd) info(tl('Stan przywrócony. Plan przeliczony.'), () => cofnijZdarzenie(zd));
+  },
   ryby(d) {
     const n = liczba(d.ile), a = z(), byl = a.ile || 0, sr = liczba(d.sr); if (!n || n % 1) { info(tl('Wpisz, ile ryb.')); return $('#d-ile').focus(); }
     if (d.co === 'minus' && n > byl) { info(tl`W danych jest tylko ${byl}.`); return $('#d-ile').focus(); }
@@ -739,7 +832,8 @@ function rysuj() {
   const got = st.gotZ && st.gotW && (st.gotO || st.zb.length > 0), zKontem = konto || window.claude || pam.get('dyskowce-konto'), h = location.hash.slice(1).split('/')[0], w0 = Object.hasOwn(WIDOKI, h) ? h : zKontem ? 'dzis' : 'start', w = podglad() && !['wiedza', 'testy', 'start', 'instrukcja', 'nowe'].includes(w0) ? 'raport' : w0, stale = w === 'wiedza' || w === 'testy' || w === 'instrukcja', kreator = w === 'nowe' && got, glowna = w === 'start' || (!stale && !kreator && got && !z());
   $('#pusto').hidden = !glowna; $('#instrukcja').hidden = w !== 'instrukcja'; $('#laduje').hidden = got || stale || glowna; $('#nowe').hidden = !kreator;
   $('#hero-moje').hidden = !z(); $('#hero-nowe').hidden = !!z(); $('#hero-konto').hidden = $('#pusto-konto').hidden = !chmura || !!konto; $('#hero-nowe').textContent = chmura && !konto ? tl('Zacznij bez logowania') : tl('Dodaj pierwsze akwarium');
-  $('#hero-kod').hidden = !chmura;
+  $('#hero-kod').hidden = !chmura; $('#hero-stany').hidden = !(got && !z() && st.doPrzywr); $('#dz-stany').hidden = !!z()?._wl;
+  if (got && !z() && st.doPrzywr === undefined) { st.doPrzywr = false; wczytajZmiany().then(l => { if (l.some(e => e.co === 'usunAkw')) { st.doPrzywr = true; rysuj(); } }).catch(() => {}); }
   document.body.classList.toggle('bez', !z()); document.body.classList.toggle('podglad', podglad());
   for (const e of $$('[data-w]')) e.hidden = e.dataset.w !== w || (!['wiedza', 'testy'].includes(w) && !(got && z()));
   for (const n of $$('nav a')) n.hash === '#' + w ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current');
@@ -832,9 +926,13 @@ document.addEventListener('click', async e => {
   if (a === 'edytuj') { const w = st.wp.find(q => q.id === b.dataset.id); if (w.typ === 'pomiar') { st.edyt = w; formPomiar(w); scrollTo(0, 0); } else okno(w.typ, w); }
   if (a === 'usun' && potw()) { pewne = null; usunWpis(b.dataset.id); }
   if (a === 'dodaj-el' || a === 'usun-el') { const l = b.dataset.l, n = szkicA(); if (!n) return; n[l] ||= []; a === 'dodaj-el' ? n[l].push(l === 'pokarmy' ? { typ: 'granulat', jak: 'g', g: null, d: null, h: null, szt: 1, proc: null } : { typ: 'kubelek', nazwa: '', media: null, przeplyw: null, zmierzony: null }) : n[l].splice(b.dataset.i, 1); rFzb(); rysuj(); }
-  if (a === 'usun-zb' && potw()) { pewne = null; const id = st.id, moje = st.wp.filter(w => w.aq === id); delete czeka[id];
-    if (st.zrodlo === 'db') try { if (z()._wl) return; await kolZ.doc(id).delete(); for (const w of moje) await kolW.doc(w.id).delete(); } catch (x) { return blad(x); }
-    st.zb = st.zb.filter(q => q.id !== id); st.wp = st.wp.filter(w => w.aq !== id); if (st.zrodlo !== 'db') lokalnie(); location.hash = 'dzis'; wybierz(st.zb[0]?.id ?? null); info(tl('Akwarium usunięte.')); }
+  if (a === 'usun-zb' && potw()) { pewne = null; usunAkwarium(); }
+  if (a === 'cofnij-to') { const co = cofnijTo; cofnijTo = null; $('#info').hidden = true; co?.(); }
+  if (a === 'stany') oknoStany();
+  if (a === 'stany-lista') listaStanow();
+  if (a === 'stany-dalej') { const t = $('#dlg').scrollTop; stany.ile += 40; listaStanow(); $('#dlg').scrollTop = t; }
+  if (a === 'stan') podgladStanu(+b.dataset.i);
+  if (a === 'stan-akw') { $('#dlg').close(); przywrocAkwarium(stany.usun[b.dataset.i]); }
   if (a === 'kopia') { const u = URL.createObjectURL(new Blob([JSON.stringify({ zb: st.zb, wp: st.wp })], { type: 'application/json' })), l = document.createElement('a'); l.href = u; l.download = `akwarium-${lokalna(Date.now()).slice(0, 10)}.json`; l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
   if (a === 'wczytaj') $('#plik').click();
   if (a === 'wczytaj-start') $('#plik-start').click();
@@ -887,7 +985,8 @@ async function przenies() {
   try {
     for (const { id, ...a } of dopasujLok(d.zb)) if (!st.zb.some(q => q.id === id)) await kolZ.doc(id).set(a);
     for (const { id, ...w } of d.wp) if (!st.wp.some(q => q.id === id)) await kolW.doc(id).set(w);
-    localStorage.removeItem('dyskowce-dane'); $('#przenies').hidden = true; info(tl('Akwaria są na Twoim koncie.'));
+    for (const e of pam.get('dyskowce-zmiany') || []) chmura.zapamietaj(konto.uid, { ...e, kto: konto.uid });
+    localStorage.removeItem('dyskowce-dane'); localStorage.removeItem('dyskowce-zmiany'); $('#przenies').hidden = true; info(tl('Akwaria są na Twoim koncie.'));
   } catch (e) { blad(e); }
 }
 // Okno logowania: wejdz = logowanie, nowe = zakładanie konta, haslo = nowe hasło
@@ -936,7 +1035,7 @@ async function startKonta() {
     if (konto) return; // po wylogowaniu strona się przeładowuje
     if (!k) { if (st.zrodlo !== 'lokalnie') zLokalnych(); return; }
     konto = k; pam.set('dyskowce-konto', true); Object.assign(st, { zb: [], wp: [], id: null, gotZ: false, gotW: false, edyt: null }); szkic = null; stan(k.nazwa); st.gotO = false;
-    $('#konto').textContent = tl('Wyloguj'); $('#konto').dataset.a = 'wyloguj'; if (location.hash === '#start') location.hash = 'dzis'; rysuj(); podlacz(k.zb, k.wp); podlaczWspolne(); if (pam.get('dyskowce-dolacz')) { $('#dlgk').close(); oknoKod(); }
+    $('#konto').textContent = tl('Wyloguj'); $('#konto').dataset.a = 'wyloguj'; if (location.hash === '#start') location.hash = 'dzis'; rysuj(); podlacz(k.zb, k.wp); podlaczWspolne(); st.doPrzywr = undefined; const dzis = lokalna(Date.now()).slice(0, 10); if (pam.get('dyskowce-sprzatanie') !== dzis) { pam.set('dyskowce-sprzatanie', dzis); chmura.sprzatnij(k.uid, Date.now() - C.DNI * D); } if (pam.get('dyskowce-dolacz')) { $('#dlgk').close(); oknoKod(); }
   });
 }
 

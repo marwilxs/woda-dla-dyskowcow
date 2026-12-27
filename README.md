@@ -9,6 +9,7 @@ Aplikacja w przeglądarce dla akwariów z dyskowcami: kalkulator podmian wody, d
 - białko i azot liczone z rodzaju pokarmu
 - dolewka i parowanie, prognoza KH, toksyczny NH₃ z pH i temperatury
 - historia danych akwarium: wartości pierwotne i zmiany z datą, codzienne przeliczenie o 0:01
+- przywracanie stanu sprzed dowolnej zmiany z ostatnich 30 dni
 - lista pomiarów do zrobienia i ostrzeżenia
 - lokalizacje i wspólne akwaria: zaproszenia kodem, edycja albo podgląd raportu
 - przełącznik „Ogranicz glony”: światło, fosforany, niższy cel azotanów i dziennik glonów
@@ -34,6 +35,7 @@ Bez logowania dane zapisują się tylko w danej przeglądarce. Po zalogowaniu ko
 | --- | --- |
 | `akwaria/{właściciel}/zbiorniki` | akwaria; pola `lok` i `lokN` to lokalizacja, bez nich „Dom”; `hist` to historia danych: `pierw` = wartości pierwotne, reszta to zmiany z datą |
 | `akwaria/{właściciel}/wpisy` | pomiary, podmiany i serwis; `aq` wskazuje akwarium, `kto` autora |
+| `akwaria/{właściciel}/zmiany` | stany sprzed zmian z 30 dni: `co` się działo, `przed` = poprzednie wartości jako JSON |
 | `akwaria/{właściciel}/osoby/{osoba}` | uprawnienia zaproszonej osoby: `lok` (role), `akw` (może oglądać), `edy` (może zapisywać) |
 | `akwaria/{osoba}/dostepy/{właściciel}` | czyje akwaria ta osoba widzi |
 | `zaproszenia/{kod}` | jednorazowe kody |
@@ -58,6 +60,7 @@ Teksty w kodzie są po polsku i przechodzą przez ``tl`...` ``. Po dodaniu lub z
 | `logo-*.webp` | loga ze strony pkmd.pl |
 | `testy.js` | testy Zooleka: kroki z kart producenta, skale, porównanie kolorów, opisy do Wiedzy |
 | `testy-ekran.js` | ekran testów (`#testy`), zdjęcie i znaczniki; zdjęcie nie opuszcza urządzenia |
+| `cofanie.js` | co zapisać, żeby wrócić do wcześniejszego stanu; bez dostępu do strony |
 | `app.js` | ekran, formularze, wykresy i zapis |
 | `chmura.js` | logowanie i zapis w Firestore |
 | `config.js` | konfiguracja Firebase, `null` wyłącza logowanie |

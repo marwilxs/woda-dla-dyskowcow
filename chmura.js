@@ -3,7 +3,7 @@
 import { firebaseConfig, googleClientId } from './config.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, OAuthProvider, signInWithPopup, signInWithCredential, onAuthStateChanged, signOut, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, orderBy, limit, getDocFromServer, writeBatch, Timestamp, waitForPendingWrites, terminate, clearIndexedDbPersistence } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, orderBy, limit, getDocFromServer, getDocs, writeBatch, Timestamp, waitForPendingWrites, terminate, clearIndexedDbPersistence } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
 
 // Własna nazwa aplikacji oddziela logowanie od innych aplikacji pod tym samym adresem.
 const app = initializeApp(firebaseConfig, 'woda');
@@ -55,6 +55,20 @@ export async function dolacz(kod, nazwa) {
   b.set(doc(fs, 'akwaria', u.uid, 'dostepy', z.wl), { utw: Date.now(), ...(z.wlMail ? { wlMail: z.wlMail } : {}) }, { merge: true });
   await b.commit(); return z.wl;
 }
+
+// ── Stany sprzed zmian ──────────────────────────────────────
+// Zapis nie blokuje zmiany i nie zgłasza błędu: dopóki reguły tej kolekcji nie są opublikowane, po prostu nic nie zapamięta.
+const zmianyK = wl => collection(fs, 'akwaria', wl, 'zmiany');
+export const zapamietaj = (wl, { id, przed, ...e }) => { setDoc(doc(zmianyK(wl), id), { ...e, przed: JSON.stringify(przed) }).catch(x => console.warn('zmiany', x?.code)); };
+export const zapomnij = (wl, id) => { deleteDoc(doc(zmianyK(wl), id)).catch(() => {}); };
+const odczytane = d => { try { return { ...d.data(), id: d.id, przed: JSON.parse(d.data().przed) }; } catch { return null; } };
+export const zmiany = async (wl, od) => (await getDocs(query(zmianyK(wl), where('t', '>', od), orderBy('t', 'desc'), limit(1000)))).docs.map(odczytane).filter(Boolean);
+export const sprzatnij = async (wl, przedT) => { try { const s = await getDocs(query(zmianyK(wl), where('t', '<', przedT), limit(400))); if (s.empty) return; const b = writeBatch(fs); s.docs.forEach(d => b.delete(d.ref)); await b.commit(); } catch {} };
+// Kilka zapisów naraz: [kolekcja, id, dane albo null, 'update'?]. Do 400 wchodzi wszystko albo nic.
+export const razem = (wl, lista) => {
+  const p = []; for (let i = 0; i < lista.length; i += 400) { const b = writeBatch(fs); for (const [k, id, d, jak] of lista.slice(i, i + 400)) { const r = doc(fs, 'akwaria', wl, k, id); d === null ? b.delete(r) : jak === 'update' ? b.update(r, d) : b.set(r, d); } p.push(b.commit()); }
+  return zapis(Promise.all(p));
+};
 
 // Aplikacja otwarta z ikony na ekranie telefonu nie dostaje odpowiedzi z okna logowania Firebase
 // („missing initial state”), więc tam cała strona przechodzi do Google i wraca z tokenem w adresie.

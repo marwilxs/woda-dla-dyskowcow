@@ -185,3 +185,7 @@ dialog{margin:auto 0 0;width:100%;max-width:100%;border-radius:28px 28px 0 0;pad
 @supports(animation-timeline:view()){.arkusz .band:not(#miejsce)>*,#pusto .co>div,.klub,article{animation:wjedz linear backwards!important;animation-timeline:view()!important;animation-range:entry 0px entry 170px!important}}
 dialog[open]{animation:wejdz .32s cubic-bezier(.2,.8,.2,1)}#info{animation:wejdz .3s}details[open]>:not(summary){animation:wejdz .3s}
 }
+/* Przywracanie wcześniejszego stanu */
+#info.zcof{display:flex;align-items:center;gap:14px;padding:8px 8px 8px 22px;width:max-content}#info[hidden]{display:none}#info button{background:var(--bg);color:var(--ink);box-shadow:none;min-height:44px;padding:8px 18px;flex:none}
+.stany{display:grid;gap:8px}.stany h3{margin:10px 0 0}.stany button{justify-content:start;text-align:left;gap:14px}.stany button b{flex:none}.stany button span{min-width:0;overflow-wrap:anywhere}.stany small{display:block;font-weight:400}
+.roznice{list-style:none;margin:0;padding:0}.roznice li{display:grid;gap:2px;padding:10px 0;border-top:1px solid var(--linia);overflow-wrap:anywhere}.roznice li:first-child{border-top:0}

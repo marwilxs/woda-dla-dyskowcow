@@ -35,6 +35,17 @@ service cloud.firestore {
         allow delete: if edytuje(resource.data.aq) && resource.data.get('kto', '') == ja();
       }
 
+      // Stany sprzed zmian, z których właściciel może przywrócić akwarium. Nikt ich nie poprawia, a czyta i usuwa tylko właściciel.
+      match /zmiany/{id} {
+        function stan() {
+          return nowy().keys().hasOnly(['t', 'aq', 'co', 'typ', 'kto', 'ktoN', 'przed']) && nowy().kto == ja()
+                 && nowy().t is number && nowy().aq is string && nowy().co is string && nowy().przed is string;
+        }
+        allow read, delete: if wlasne();
+        allow create: if wlasne() && stan();
+        allow create: if edytuje(nowy().aq) && stan() && nowy().co != 'usunAkw' && nowy().przed.size() <= 100000;
+      }
+
       // Kto ma dostęp. Zmienia to właściciel, a zaproszona osoba dopisuje się sama ważnym kodem.
       match /osoby/{os} {
         function sciezka() { return /databases/$(database)/documents/zaproszenia/$(nowy().kod); }

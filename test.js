@@ -98,6 +98,15 @@ A.deepEqual(P.dobierz(240,300).map(x=>x.p[0]),['Aquael Ultra 1400','Aquael Ultra
 {const m=(o,x={})=>{const z={...M,metoda:'sol',mineral:'saltygh',...x},p=S.plan(z,o?[{t:T,typ:'pomiar',...o}]:[],T);return P.mineraly(S,z,p,S.przepis(p.zw,60),60)},alk=l=>l.find(x=>x.p===P.P.aqualkal);
 A(alk(m({ph:5.5,nh4:6})).stop);A(alk(m({ph:5.5})).stop);A(alk(m({ph:7,nh4:1})).stop);A(alk(m(null)).stop);const ok=alk(m({ph:7,nh4:0}));A(!ok.stop&&/ 4 ml/.test(ok.po),ok.po);
 A(!alk(m({ph:7,nh4:0},{mineral:'saltyghkh'})));A(/6 ml na 60 l/.test(m({ph:7,nh4:0})[0].po));A.equal(m(null,{metoda:'samkran'}),null);n+=14}for(const z of[{},M])A(!/NaN|undefined/.test(JSON.stringify(P.polecane(S,z,[]))));n+=4}
+// przywracanie: wraca najstarsza zapamiętana wartość, a historia i dane pierwotne zostają
+{const C=require('./cofanie.js'),w=(t,l)=>({aq:'a',typ:'podmiana',t,l}),pierw={t:T-9*D,pierw:true,pola:{ile:9}},z1={t:T-2*D,pola:{ile:5}},a={id:'a',nazwa:'B',ile:5,lok:'x',hist:{pierw,z1}},W=[{id:'w1',...w(T-D,30)},{id:'w3',...w(T,40)}];
+const l=[{t:T,aq:'a',co:'dodaj',przed:{wp:{w3:null}}},{t:T-1000,co:'usun',przed:{wp:{w2:w(T-3*D,20)}}},{t:T-2000,co:'popraw',przed:{wp:{w1:w(T-D,25)}}},{t:T-2*D,co:'dane',przed:{zb:{ile:9,'hist.z1':null,'hist.pierw':null,lok:'y'}}},{t:T-3*D,co:'nazwa',przed:{zb:{nazwa:'A'}}},{t:T-4*D,co:'dane',przed:{zb:{ile:7}}}];
+let r=C.roznice(a,W,l.slice(0,3));A.deepEqual(r,{zb:{},wp:{w1:w(T-D,25),w2:w(T-3*D,20),w3:null}});
+r=C.roznice(a,W,l);A.equal(r.zb.ile,7);A.equal(r.zb.nazwa,'A');A.deepEqual(r.zb['hist.z1'],{...z1,us:true});A(!('hist.pierw'in r.zb)&&!('lok'in r.zb));
+const o=C.obecne(a,W,r);A.deepEqual(o.wp,{w1:w(T-D,30),w2:null,w3:w(T,40)});
+// cofnięcie przywrócenia oddaje dokładnie poprzedni stan
+const b={...a,nazwa:'A',ile:7,hist:{pierw,z1:r.zb['hist.z1']}},Wb=[{id:'w1',...r.wp.w1},{id:'w2',...r.wp.w2}],p=C.roznice(b,Wb,[{t:T,co:'przywroc',przed:o}]);A.deepEqual(p.zb,{nazwa:'B',ile:5,'hist.z1':z1});A.deepEqual(p.wp,o.wp);
+A(C.puste(C.roznice(a,W,[{t:T,co:'cofnij',przed:o}])));A.equal(C.swieze(l.map(e=>({...e,t:e.t-27.5*D})),T).length,4);n+=11}
 console.log(n,'sprawdzeń OK');
 
 // Numer w stopce musi zgadzać się z najnowszym wpisem w ZMIANY.md

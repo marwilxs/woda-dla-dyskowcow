@@ -2,6 +2,13 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 3.2 (27 grudnia 2026)
+
+- „Przywróć wcześniejszy stan” w zakładce Akwarium i w dzienniku: aplikacja pamięta stan sprzed każdej zmiany z ostatnich 30 dni, a przed przywróceniem pokazuje, co wróci i co zniknie
+- przywrócenie też można cofnąć, a dane pierwotne i historia zmian zostają
+- po usunięciu wpisu lub akwarium przez chwilę widać przycisk „Cofnij”; usunięte akwarium wraca razem z dziennikiem
+- we wspólnym akwarium wcześniejszy stan przywraca tylko właściciel, także po zmianach domowników
+
 ## 3.1 (27 grudnia 2026)
 
 - w Wiedzy są opisy wszystkich 15 testów Zoolek: co mówi wynik, zakres, próbka, czas i kolory skali, z przejściem do testu krok po kroku

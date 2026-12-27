@@ -187,5 +187,6 @@ dialog[open]{animation:wejdz .32s cubic-bezier(.2,.8,.2,1)}#info{animation:wejdz
 }
 /* Przywracanie wcześniejszego stanu */
 #info.zcof{display:flex;align-items:center;gap:14px;padding:8px 8px 8px 22px;width:max-content}#info[hidden]{display:none}#info button{background:var(--bg);color:var(--ink);box-shadow:none;min-height:44px;padding:8px 18px;flex:none}
+.licznik{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-variant-numeric:tabular-nums}.licznik li{display:grid;grid-template-columns:4.2em 1fr 2.2em 4.6em;gap:10px;align-items:center}.licznik i{height:12px;border-radius:6px;background:var(--woda);min-width:2px}.licznik b{text-align:right}
 .stany{display:grid;gap:8px}.stany h3{margin:10px 0 0}.stany button{justify-content:start;text-align:left;gap:14px}.stany button b{flex:none}.stany button span{min-width:0;overflow-wrap:anywhere}.stany small{display:block;font-weight:400}
 .roznice{list-style:none;margin:0;padding:0}.roznice li{display:grid;gap:2px;padding:10px 0;border-top:1px solid var(--linia);overflow-wrap:anywhere}.roznice li:first-child{border-top:0}

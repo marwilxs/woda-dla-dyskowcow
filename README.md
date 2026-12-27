@@ -39,6 +39,8 @@ Bez logowania dane zapisują się tylko w danej przeglądarce. Po zalogowaniu ko
 | `akwaria/{właściciel}/osoby/{osoba}` | uprawnienia zaproszonej osoby: `lok` (role), `akw` (może oglądać), `edy` (może zapisywać) |
 | `akwaria/{osoba}/dostepy/{właściciel}` | czyje akwaria ta osoba widzi |
 | `zaproszenia/{kod}` | jednorazowe kody |
+| `licznik/{dzień}` | anonimowy licznik: `n` = przeglądarki danego dnia, `nowe` = z tego otwarte pierwszy raz |
+| `wlasciciele/{id konta}` | kto widzi licznik; dokument (może być pusty) dodaje się ręcznie w konsoli |
 
 Wspólne akwaria nie są kopiowane, zawsze leżą u właściciela.
 

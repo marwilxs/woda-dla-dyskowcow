@@ -2,6 +2,10 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 3.3 (27 grudnia 2026)
+
+- anonimowy licznik odwiedzin: ile przeglądarek otwiera aplikację danego dnia, bez ciasteczek i danych osobowych; wyniki widzi tylko administrator
+
 ## 3.2 (27 grudnia 2026)
 
 - „Przywróć wcześniejszy stan” w zakładce Akwarium i w dzienniku: aplikacja pamięta stan sprzed każdej zmiany z ostatnich 30 dni, a przed przywróceniem pokazuje, co wróci i co zniknie

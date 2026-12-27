@@ -928,6 +928,7 @@ document.addEventListener('click', async e => {
   if (a === 'dodaj-el' || a === 'usun-el') { const l = b.dataset.l, n = szkicA(); if (!n) return; n[l] ||= []; a === 'dodaj-el' ? n[l].push(l === 'pokarmy' ? { typ: 'granulat', jak: 'g', g: null, d: null, h: null, szt: 1, proc: null } : { typ: 'kubelek', nazwa: '', media: null, przeplyw: null, zmierzony: null }) : n[l].splice(b.dataset.i, 1); rFzb(); rysuj(); }
   if (a === 'usun-zb' && potw()) { pewne = null; usunAkwarium(); }
   if (a === 'cofnij-to') { const co = cofnijTo; cofnijTo = null; $('#info').hidden = true; co?.(); }
+  if (a === 'licznik') oknoLicznik();
   if (a === 'stany') oknoStany();
   if (a === 'stany-lista') listaStanow();
   if (a === 'stany-dalej') { const t = $('#dlg').scrollTop; stany.ile += 40; listaStanow(); $('#dlg').scrollTop = t; }
@@ -1023,19 +1024,40 @@ async function wylogujSie() {
   if (!(await chmura.wyloguj())) return info(tl('Są niewysłane zmiany. Połącz się z internetem i spróbuj ponownie.'));
   pam.set('dyskowce-konto', false); location.hash = 'dzis'; location.reload();
 }
+// ── Licznik odwiedzin ───────────────────────────────────────
+// Przeglądarka pamięta tylko dzień, w którym ostatnio ją policzono ('nie' = urządzenie właściciela, nie liczy się). Przycisk z wynikami widzi tylko właściciel, dlatego okno jest wyłącznie po polsku.
+const dzienPL = t => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' });
+function policz() {
+  const dzis = dzienPL(Date.now()), byl = pam.get('dyskowce-licznik');
+  if (!chmura || location.hostname !== 'discuswater.pkmd.pl' || navigator.webdriver || document.hidden || byl === dzis || byl === 'nie' || !pam.set('dyskowce-licznik', dzis)) return;
+  chmura.policz(dzis, !byl).catch(() => { if (pam.get('dyskowce-licznik') === dzis) pam.set('dyskowce-licznik', byl); }); // np. reguły jeszcze nieopublikowane
+}
+document.addEventListener('visibilitychange', () => setTimeout(policz, 5000));
+async function pokazLicznik(uid) {
+  if (!(await chmura.wlasciciel(uid))) return;
+  pam.set('dyskowce-licznik', 'nie'); $('footer .aktual').insertAdjacentHTML('beforeend', '<button type="button" class="maly" data-a="licznik">Licznik odwiedzin</button>');
+}
+async function oknoLicznik() {
+  oknoHtml('licznik', 'Licznik odwiedzin', '<p style="margin:0">Wczytuję…</p>'); const okno = dlgW;
+  let l; try { l = await chmura.odwiedziny(); } catch { if (dlgW === okno) info('Nie udało się wczytać. Sprawdź internet i spróbuj ponownie.'); return; }
+  if (dlgW !== okno || !$('#dlg').open) return;
+  const pierwszy = Object.keys(l).sort()[0], dni = []; for (let t = Date.now(); pierwszy && dzienPL(t) >= pierwszy && dni.length < 30; t -= D) { const k = dzienPL(t); if (dni.at(-1)?.k !== k) dni.push({ k, n: l[k]?.n || 0, nowe: l[k]?.nowe || 0 }); }
+  const max = Math.max(1, ...dni.map(d => d.n)), razem = Object.values(l).reduce((s, d) => s + (d.nowe || 0), 0), data = k => new Date(k + 'T12:00').toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' });
+  oknoHtml('licznik', 'Licznik odwiedzin', dni.length ? `<p style="margin:0"><b>Dziś: ${dni[0].n}</b><br>Różnych przeglądarek od ${data(pierwszy)}: ${razem}</p><ul class="licznik">${dni.map(d => `<li><span>${data(d.k)}</span><i style="width:${(100 * d.n) / max}%"></i><b>${d.n}</b><small>${d.nowe ? `nowe: ${d.nowe}` : ''}</small></li>`).join('')}</ul><p class="maly2" style="margin:0">Każda przeglądarka liczy się raz dziennie. Ta sama osoba na telefonie i komputerze to dwie. Twoje urządzenia, na których jesteś zalogowany, się nie liczą.</p>` : '<p style="margin:0">Nikogo jeszcze nie policzono.</p>');
+}
 async function startKonta() {
   if (!(await import('./config.js').catch(() => null))?.firebaseConfig) return zLokalnych(); // bez skonfigurowanej bazy działa jak dotąd
   try { chmura = await import('./chmura.js?v=' + WERSJA); } catch { // bez internetu albo plik otwarty z dysku
     if (!pam.get('dyskowce-konto')) return zLokalnych();
     stan(tl('Brak połączenia')); $('#laduje').innerHTML = tl('<p>Nie mogę połączyć się z Twoim kontem. Sprawdź internet i odśwież stronę.</p>'); return;
   }
-  chmura.naBlad(blad); $('#konto').hidden = false; rysuj();
+  chmura.naBlad(blad); $('#konto').hidden = false; rysuj(); setTimeout(policz, 5000); // chwila na rozpoznanie konta właściciela
   try { await chmura.dokonczLogowanie(); } catch { info(tl('Nie udało się zalogować. Spróbuj ponownie.')); }
   chmura.naKonto(k => {
     if (konto) return; // po wylogowaniu strona się przeładowuje
     if (!k) { if (st.zrodlo !== 'lokalnie') zLokalnych(); return; }
     konto = k; pam.set('dyskowce-konto', true); Object.assign(st, { zb: [], wp: [], id: null, gotZ: false, gotW: false, edyt: null }); szkic = null; stan(k.nazwa); st.gotO = false;
-    $('#konto').textContent = tl('Wyloguj'); $('#konto').dataset.a = 'wyloguj'; if (location.hash === '#start') location.hash = 'dzis'; rysuj(); podlacz(k.zb, k.wp); podlaczWspolne(); st.doPrzywr = undefined; const dzis = lokalna(Date.now()).slice(0, 10); if (pam.get('dyskowce-sprzatanie') !== dzis) { pam.set('dyskowce-sprzatanie', dzis); chmura.sprzatnij(k.uid, Date.now() - C.DNI * D); } if (pam.get('dyskowce-dolacz')) { $('#dlgk').close(); oknoKod(); }
+    $('#konto').textContent = tl('Wyloguj'); $('#konto').dataset.a = 'wyloguj'; if (location.hash === '#start') location.hash = 'dzis'; rysuj(); podlacz(k.zb, k.wp); podlaczWspolne(); pokazLicznik(k.uid); st.doPrzywr = undefined; const dzis = lokalna(Date.now()).slice(0, 10); if (pam.get('dyskowce-sprzatanie') !== dzis) { pam.set('dyskowce-sprzatanie', dzis); chmura.sprzatnij(k.uid, Date.now() - C.DNI * D); } if (pam.get('dyskowce-dolacz')) { $('#dlgk').close(); oknoKod(); }
   });
 }
 

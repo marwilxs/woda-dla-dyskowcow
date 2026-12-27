@@ -3,7 +3,7 @@
 import { firebaseConfig, googleClientId } from './config.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, OAuthProvider, signInWithPopup, signInWithCredential, onAuthStateChanged, signOut, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, orderBy, limit, getDocFromServer, getDocs, writeBatch, Timestamp, waitForPendingWrites, terminate, clearIndexedDbPersistence } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, orderBy, limit, getDoc, getDocFromServer, getDocs, increment, writeBatch, Timestamp, waitForPendingWrites, terminate, clearIndexedDbPersistence } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
 
 // Własna nazwa aplikacji oddziela logowanie od innych aplikacji pod tym samym adresem.
 const app = initializeApp(firebaseConfig, 'woda');
@@ -69,6 +69,12 @@ export const razem = (wl, lista) => {
   const p = []; for (let i = 0; i < lista.length; i += 400) { const b = writeBatch(fs); for (const [k, id, d, jak] of lista.slice(i, i + 400)) { const r = doc(fs, 'akwaria', wl, k, id); d === null ? b.delete(r) : jak === 'update' ? b.update(r, d) : b.set(r, d); } p.push(b.commit()); }
   return zapis(Promise.all(p));
 };
+
+// ── Licznik odwiedzin ───────────────────────────────────────
+// Same liczby w licznik/<dzień>, bez identyfikatora osoby, konta ani urządzenia.
+export const policz = (dzien, nowa) => setDoc(doc(fs, 'licznik', dzien), { n: increment(1), nowe: increment(nowa ? 1 : 0) }, { merge: true });
+export const wlasciciel = uid => getDoc(doc(fs, 'wlasciciele', uid)).then(s => s.exists(), () => false);
+export const odwiedziny = async () => Object.fromEntries((await getDocs(collection(fs, 'licznik'))).docs.map(d => [d.id, d.data()]));
 
 // Aplikacja otwarta z ikony na ekranie telefonu nie dostaje odpowiedzi z okna logowania Firebase
 // („missing initial state”), więc tam cała strona przechodzi do Google i wraca z tokenem w adresie.

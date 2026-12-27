@@ -77,6 +77,25 @@ service cloud.firestore {
       }
     }
 
+    // Anonimowy licznik odwiedzin: jeden dokument na dzień (RRRR-MM-DD, czas polski), same liczby.
+    // Każdy może tylko dodać jeden do bieżącego dnia. Wyniki czyta konto, które ma dokument wlasciciele/<id konta>.
+    match /licznik/{dzien} {
+      function biezacy() {
+        let d = dzien.split('-');
+        let t = timestamp.date(int(d[0]), int(d[1]), int(d[2]));
+        return dzien.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}$')
+               && t < request.time + duration.value(3, 'h') && request.time < t + duration.value(27, 'h');
+      }
+      allow read: if konto() && exists(/databases/$(database)/documents/wlasciciele/$(ja()));
+      allow create: if biezacy() && nowy().keys().hasOnly(['n', 'nowe']) && nowy().n == 1 && nowy().nowe in [0, 1];
+      allow update: if biezacy() && nowy().keys().hasOnly(['n', 'nowe'])
+                    && nowy().n == resource.data.n + 1 && nowy().nowe - resource.data.nowe in [0, 1];
+    }
+    // Kto widzi licznik. Dokument dodaje się ręcznie w konsoli, aplikacja nie może go zapisać.
+    match /wlasciciele/{id} {
+      allow get: if konto() && ja() == id;
+    }
+
     // Jednorazowe kody zaproszeń, ważne najwyżej 7 dni. Listę widzi tylko właściciel.
     match /zaproszenia/{kod} {
       allow get: if konto();

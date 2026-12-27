@@ -1,8 +1,8 @@
 // Ekran testów Zooleka: kroki z rysunkami, minutnik, licznik kropli i odczyt ze zdjęcia. Zdjęcie nie opuszcza urządzenia.
 // app.js przekazuje swoje narzędzia; wpisz(wyniki, notatka) otwiera formularz pomiaru z wynikami.
 const EkranTestow = ({ $, esc, f, liczba, pam, info, wpisz, mozna }) => {
-  const box = $('#testy'), polowa = v => Jezyk.pole(v);
-  let t = null, skala = null, nrSkali = 0, kr = {}, mnoz = 1, foto = null, stoper = null;
+  const box = $('#testy'), polowa = v => Jezyk.pole(v), napis = i => { const s = skraj?.[i === 0 ? 0 : i === skala.length - 1 ? 1 : 2]; return s ? (Jezyk.kod === 'en' ? s.replace(',', '.') : s) : polowa(skala[i]); };
+  let t = null, skala = null, barwy = null, skraj = null, nrSkali = 0, kr = {}, mnoz = 1, foto = null, stoper = null;
   const minuty = s => (s < 60 ? tl`${s} s` : tl`${s / 60} min`), zegar = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
   // ── Rysunki kroków ────────────────────────────────────────
@@ -45,9 +45,10 @@ const EkranTestow = ({ $, esc, f, liczba, pam, info, wpisz, mozna }) => {
     }
     if (t.reczny) { o.innerHTML = tl('<h3>Wynik</h3>') + pole(); return; }
     skala = t.skale ? t.skale[nrSkali][1] : t.skala || pam.get('dyskowce-skale')?.[t.id] || null;
+    barwy = t.skale ? t.skale[nrSkali][2] : t.barwy; skraj = t.skale?.[nrSkali][3];
     o.innerHTML = tl`<h3>Odczytaj kolor</h3>${t.skale ? `<div class="rzad" role="group" aria-label="${tl('Zakres')}">${t.skale.map(([n], i) => `<button class="maly" data-t="zakres" data-i="${i}" aria-pressed="${i === nrSkali}">${n}</button>`).join('')}</div>` : ''}
     ${t.skala || t.skale ? '' : tl`<label for="t-skala">Liczby spod pól Twojej skali, od najmniejszej <small>oddziel spacją, zapamiętam je</small><input id="t-skala" inputmode="text" placeholder="np. 0 0,5 1 2 5" value="${esc((skala || []).map(polowa).join(' '))}"></label>`}
-    ${skala ? `<div class="t-pola">${skala.map((v, i) => `<button data-t="pole" data-v="${v}"${t.barwy ? ` style="--b:${t.barwy[i]}"` : ''}>${t.barwy ? '<i></i>' : ''}${polowa(v)}</button>`).join('')}</div><p class="maly2">${t.barwy ? tl('Kolory na ekranie są orientacyjne. Porównuj z papierową skalą z zestawu.') : tl('Sprawdź, czy liczby zgadzają się z Twoją papierową skalą.')}</p>
+    ${skala ? `<div class="t-pola">${skala.map((v, i) => `<button data-t="pole" data-v="${v}"${skraj && (i === 0 || i === skala.length - 1) ? ' data-skraj' : ''}${barwy ? ` style="--b:${barwy[i]}"` : ''}>${barwy ? '<i></i>' : ''}${napis(i)}</button>`).join('')}</div><p class="maly2">${barwy ? tl('Kolory na ekranie są orientacyjne. Porównuj z papierową skalą z zestawu.') : tl('Sprawdź, czy liczby zgadzają się z Twoją papierową skalą.')}</p>
     <div class="t-foto"><p><b>${tl('Nie masz pewności? Zrób zdjęcie.')}</b> ${t.komp ? tl('Połóż skalę płasko, próbkę z odczynnikiem postaw na białym polu i fotografuj pionowo z góry.') : t.gora ? tl('Połóż skalę płasko, trzymaj otwartą fiolkę nad jej białym papierem i fotografuj pionowo z góry.') : tl('Połóż skalę płasko, fiolkę postaw na białym papierze skali, obok pól.')} ${tl('W kadrze mają być wszystkie pola. Światło dzienne, bez lampy akwariowej, cienia i odblasków.')}</p><div class="rzad"><label class="guz t-plik">${tl('Zrób zdjęcie')}<input type="file" accept="image/*" capture="environment"></label><label class="guz obrys t-plik">${tl('Wczytaj zdjęcie')}<input type="file" accept="image/*"></label></div><p class="maly2">${tl('Zdjęcie zostaje na Twoim urządzeniu.')}</p><div id="t-obraz"></div><div id="t-ocena" aria-live="polite"></div></div>` : ''}${pole()}`;
     foto = null;
   }
@@ -68,15 +69,15 @@ const EkranTestow = ({ $, esc, f, liczba, pam, info, wpisz, mozna }) => {
     const o = $('#t-obraz'); o.innerHTML = '<p class="t-pol" role="status"></p><div class="t-kadr"><canvas class="t-lupa" width="120" height="120" hidden></canvas></div>'; o.querySelector('.t-kadr').prepend(c); $('#t-ocena').innerHTML = '';
     znaczniki(); o.scrollIntoView({ block: 'start' });
   }
-  const POLECENIA = () => [tl`Dotknij środka pierwszego pola skali (${polowa(skala[0])}).`, tl`Dotknij środka ostatniego pola skali (${polowa(skala.at(-1))}).`, tl('Dotknij wody w fiolce, z dala od odblasków i napisów.'), tl('Kółka mają leżeć na środkach pól, a F na wodzie w fiolce. Możesz je przesunąć palcem.')];
+  const POLECENIA = () => [tl`Dotknij środka pierwszego pola skali (${napis(0)}).` + (t.wpolu ? ' ' + tl('Omiń wydrukowaną liczbę.') : ''), tl`Dotknij środka ostatniego pola skali (${napis(skala.length - 1)}).` + (t.wpolu ? ' ' + tl('Omiń wydrukowaną liczbę.') : ''), tl('Dotknij wody w fiolce, z dala od odblasków i napisów.'), tl('Kółka mają leżeć na środkach pól, a F na wodzie w fiolce. Możesz je przesunąć palcem.')];
   // punkty: 0 = pierwsze pole, 1 = ostatnie, 2 = fiolka; pola pośrednie leżą w równych odstępach, chyba że ktoś je przesunie
   const miejsce = i => foto.wlasne[i] || [0, 1].map(k => foto.pkt[0][k] + ((foto.pkt[1][k] - foto.pkt[0][k]) * i) / (skala.length - 1));
   function znaczniki() {
     const { c, pkt } = foto, n = skala.length, kadr = $('.t-kadr'); $('.t-pol').textContent = POLECENIA()[pkt.length];
     kadr.querySelectorAll('button').forEach(b => b.remove()); kadr.classList.toggle('gotowe', pkt.length > 2);
     const daj = (id, [x, y], opis, kl) => { const b = document.createElement('button'); b.type = 'button'; b.className = 't-zn' + kl; b.dataset.zn = id; b.style.left = (x / c.width) * 100 + '%'; b.style.top = (y / c.height) * 100 + '%'; b.setAttribute('aria-label', opis); b.innerHTML = kl ? '<i>F</i>' : '<i></i>'; kadr.append(b); };
-    if (pkt.length === 1) daj('0', pkt[0], tl`Pole ${polowa(skala[0])}`, '');
-    if (pkt.length > 1) for (let i = 0; i < n; i++) daj(String(i), miejsce(i), tl`Pole ${polowa(skala[i])}`, '');
+    if (pkt.length === 1) daj('0', pkt[0], tl`Pole ${napis(0)}`, '');
+    if (pkt.length > 1) for (let i = 0; i < n; i++) daj(String(i), miejsce(i), tl`Pole ${napis(i)}`, '');
     if (pkt.length > 2) { daj('F', pkt[2], tl('Woda w fiolce'), ' f'); ocen(); }
   }
   function przesun(id, p) {
@@ -95,8 +96,8 @@ const EkranTestow = ({ $, esc, f, liczba, pam, info, wpisz, mozna }) => {
     const w = Testy.odczyt({ pola, biele, fiolka: fiol, bielF: biele[nb], p3: foto.p3 });
     for (const b of box.querySelectorAll('[data-t=pole]')) b.classList.remove('moze');
     if (w.blad) return void (o.innerHTML = `<p class="alarm">${BLEDY[w.blad]}</p>`);
-    const i = Math.floor(w.poz), r = w.poz - i, css = c => (foto.p3 ? `color(display-p3 ${c.map(v => (v / 255).toFixed(4)).join(' ')})` : `rgb(${c})`), v = k => polowa(skala[k]), kon = skala.length - 1;
-    const tekst = r > .2 && r < .8 ? tl`między ${v(i)} a ${v(i + 1)}` : Math.round(w.poz) === kon ? tl`${v(kon)} lub więcej` : tl`około ${v(Math.round(w.poz))}`;
+    const i = Math.floor(w.poz), r = w.poz - i, css = c => (foto.p3 ? `color(display-p3 ${c.map(v => (v / 255).toFixed(4)).join(' ')})` : `rgb(${c})`), v = napis, kon = skala.length - 1;
+    const bl = Math.round(w.poz), tekst = skraj && (bl === 0 || bl === kon) && !(r > .2 && r < .8) ? tl`poza skalą (${v(bl)})` : r > .2 && r < .8 ? tl`między ${v(i)} a ${v(i + 1)}` : Math.round(w.poz) === kon ? tl`${v(kon)} lub więcej` : tl`około ${v(Math.round(w.poz))}`;
     box.querySelectorAll('[data-t=pole]').forEach((b, k) => b.classList.toggle('moze', k >= w.od && k <= w.do));
     o.innerHTML = tl`<div class="t-porow"><span style="background:${css(fiol)}"></span>${skala.map((_, k) => `<i style="background:${css(pola[k])}"${k >= w.od && k <= w.do ? ' class="moze"' : ''}>${v(k)}</i>`).join('')}</div><p class="t-duzy">Ze zdjęcia: <b>${tekst}</b> ${t.j}</p><p class="${w.pewnosc === 'niska' ? 'alarm' : w.pewnosc === 'srednia' ? 'uwaga' : 'ok'}">${w.pewnosc === 'niska' ? tl`Niepewny odczyt: kolor wody nie pasuje dokładnie do żadnego pola. Możliwy zakres to od ${v(w.od)} do ${v(w.do)}. Porównaj wzrokiem przy oknie albo zrób drugie zdjęcie.` : w.pewnosc === 'srednia' ? tl`Odczyt przybliżony, możliwy zakres to od ${v(w.od)} do ${v(w.do)}.` : tl('Kolor dobrze pasuje do skali.')}</p><p>To podpowiedź. Porównaj sam i wybierz pole albo wpisz wynik poniżej.</p>`;
   }
@@ -132,7 +133,10 @@ const EkranTestow = ({ $, esc, f, liczba, pam, info, wpisz, mozna }) => {
     if (a === 'stoper') odmierz(Number(b.dataset.s));
     if (a === 'kr') { const k = b.dataset.k; kr[k] = Math.max(0, (kr[k] || 0) + Number(b.dataset.d)); $('#t-kr-' + k).textContent = kr[k]; wynikKropli(); }
     if (a === 'zakres') { nrSkali = Number(b.dataset.i); odczyt(); }
-    if (a === 'pole') $('#t-w').value = polowa(b.dataset.v);
+    if (a === 'pole') {
+      if ('skraj' in b.dataset) { $('#t-w').value = ''; return info(nrSkali ? tl('Wynik jest poza tym zakresem. Zrób test drugim wskaźnikiem, 4,5–9,0.') : tl('Wynik jest poza skalą testu. Zmierz pH miernikiem.')); }
+      $('#t-w').value = polowa(b.dataset.v);
+    }
     if (a === 'wpisz') {
       const w = t.licz ? kropli() : [[t.k, t.znak, liczba($('#t-w').value), t.j]];
       if (w.some(x => x[2] === null)) { info(tl('Wpisz albo wybierz wynik.')); return $('#t-w').focus(); }

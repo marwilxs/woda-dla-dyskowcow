@@ -9,6 +9,12 @@ Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych f
 - parametry na zegarach z zaznaczonym celem, przepis na wodę w rysunkach, bilans w kaflach
 - ostrzeżenia mniej pilne pokazują tytuł, a wyjaśnienie po dotknięciu; pilne są od razu rozwinięte
 - animacje i przejścia między ekranami; kto ma w systemie wyłączony ruch, ten ich nie zobaczy
+
+## 2.8.1 (27 grudnia 2026)
+
+- test pH ma pola i kolory z prawdziwej skali z zestawu, razem ze skrajnymi: <4 i 9,5< oraz <6 i 8<
+- skrajnego pola nie da się wpisać jako wyniku: aplikacja podpowiada drugi wskaźnik albo miernik
+
 ## 2.8 (27 grudnia 2026)
 
 - testy Zoolek Aquatest krok po kroku: 15 testów z rysunkami, dawkami i czasami z kart producenta; wejście z zakładki Pomiary

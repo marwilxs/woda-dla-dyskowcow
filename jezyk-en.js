@@ -1138,7 +1138,6 @@ Object.assign((typeof Jezyk === 'undefined' ? require('./jezyk.js') : Jezyk).slo
   'Dokładny, 6,0–8,0': 'Fine, 6.0–8.0',
   'z wybranym wskaźnikiem': 'with the chosen indicator',
   'Porównaj w świetle dziennym z paskiem skali dla tego samego wskaźnika.': 'Compare in daylight with the chart strip for the same indicator.',
-  'Zacznij od zakresu szerokiego. Dokładny ma sens tylko między 6,0 a 8,0, a przy niższym pH pokaże swoje najniższe pole.': 'Start with the wide range. The fine one is useful only between 6.0 and 8.0; at a lower pH it will show its lowest field.',
   'Twardość ogólna i węglanowa': 'General and carbonate hardness',
   '1 kropla = 1°': '1 drop = 1°',
   'barwa zmieni się z niebieskofioletowej na żółtozieloną': 'the colour changes from blue-violet to yellow-green',
@@ -1268,4 +1267,9 @@ Object.assign((typeof Jezyk === 'undefined' ? require('./jezyk.js') : Jezyk).slo
   'Podmień wodę': 'Change the water',
   'Podgrzej do temperatury akwarium{0}.': 'Heat it to the tank temperature{0}.',
   'Skąd ten plan': 'Why this plan',
+  'Zacznij od zakresu szerokiego. Dokładny ma sens tylko między 6,0 a 8,0, a przy niższym pH pokaże tylko pole <6.': 'Start with the wide range. The fine one is useful only between 6.0 and 8.0; at a lower pH it will show only the <6 field.',
+  'Omiń wydrukowaną liczbę.': 'Avoid the printed number.',
+  'poza skalą ({0})': 'off the scale ({0})',
+  'Wynik jest poza tym zakresem. Zrób test drugim wskaźnikiem, 4,5–9,0.': 'The result is outside this range. Repeat the test with the other indicator, 4.5–9.0.',
+  'Wynik jest poza skalą testu. Zmierz pH miernikiem.': 'The result is off the test scale. Measure pH with a meter.',
 });

@@ -1138,7 +1138,6 @@ Object.assign((typeof Jezyk === 'undefined' ? require('./jezyk.js') : Jezyk).slo
   'Dokładny, 6,0–8,0': 'Hassas, 6,0–8,0',
   'z wybranym wskaźnikiem': 'seçilen indikatör',
   'Porównaj w świetle dziennym z paskiem skali dla tego samego wskaźnika.': 'Gün ışığında aynı indikatörün skala şeridiyle karşılaştırın.',
-  'Zacznij od zakresu szerokiego. Dokładny ma sens tylko między 6,0 a 8,0, a przy niższym pH pokaże swoje najniższe pole.': 'Geniş aralıkla başlayın. Hassas olan yalnızca 6,0 ile 8,0 arasında işe yarar, daha düşük pH değerinde en alt alanını gösterir.',
   'Twardość ogólna i węglanowa': 'Genel ve karbonat sertliği',
   '1 kropla = 1°': '1 damla = 1°',
   'barwa zmieni się z niebieskofioletowej na żółtozieloną': 'renk mavi-mordan sarı-yeşile dönene kadar',
@@ -1268,4 +1267,9 @@ Object.assign((typeof Jezyk === 'undefined' ? require('./jezyk.js') : Jezyk).slo
   'Podmień wodę': 'Su değiştirin',
   'Podgrzej do temperatury akwarium{0}.': 'Akvaryum sıcaklığına kadar ısıtın{0}.',
   'Skąd ten plan': 'Bu plan neden böyle',
+  'Zacznij od zakresu szerokiego. Dokładny ma sens tylko między 6,0 a 8,0, a przy niższym pH pokaże tylko pole <6.': 'Geniş aralıkla başlayın. Hassas olan yalnızca 6,0 ile 8,0 arasında işe yarar, daha düşük pH değerinde yalnızca <6 alanını gösterir.',
+  'Omiń wydrukowaną liczbę.': 'Basılı sayıya dokunmayın.',
+  'poza skalą ({0})': 'skala dışında ({0})',
+  'Wynik jest poza tym zakresem. Zrób test drugim wskaźnikiem, 4,5–9,0.': 'Sonuç bu aralığın dışında. Testi diğer indikatörle yapın, 4,5–9,0.',
+  'Wynik jest poza skalą testu. Zmierz pH miernikiem.': 'Sonuç test skalasının dışında. pH değerini ölçüm cihazıyla ölçün.',
 });

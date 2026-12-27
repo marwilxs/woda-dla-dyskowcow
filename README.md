@@ -16,7 +16,7 @@ Aplikacja w przeglądarce dla akwariów z dyskowcami: kalkulator podmian wody, d
 - testy Zoolek Aquatest krok po kroku: rysunki, minutnik, licznik kropli i odczyt koloru ze zdjęcia
 - trzy języki: polski, angielski i turecki
 
-Uwagi i dyskusja: [forum.pkmd.pl](https://forum.pkmd.pl/). Logo PKMD należy do [Polskiego Klubu Miłośników Dyskowców](https://pkmd.pl/).
+Uwagi i dyskusja: [wątek o aplikacji na forum.pkmd.pl](https://forum.pkmd.pl/d/12728-woda-dla-dyskowcow-bezplatna-aplikacja-do-podmian-i-przygotowania-wody). Logo PKMD należy do [Polskiego Klubu Miłośników Dyskowców](https://pkmd.pl/).
 
 ## Uruchomienie
 

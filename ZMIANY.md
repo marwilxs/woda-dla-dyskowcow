@@ -2,6 +2,14 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 3.0 (27 grudnia 2026)
+
+- nowy wygląd całej aplikacji: karty, ikony, nowe kolory jasne i ciemne, na telefonie menu z ikonami na dole
+- ekran Dziś: żywe akwarium z tyloma dyskowcami, ile masz, i z linią, do której spuszczasz wodę; po zapisaniu podmiany widać, jak woda ubywa i wraca
+- parametry na zegarach z zaznaczonym celem, przepis na wodę w rysunkach, bilans w kaflach
+- ostrzeżenia mniej pilne pokazują tytuł, a wyjaśnienie po dotknięciu; pilne są od razu rozwinięte
+- animacje i przejścia między ekranami; kto ma w systemie wyłączony ruch, ten ich nie zobaczy
+
 ## 2.8.3 (27 grudnia 2026)
 
 - test NO₂ ma pola i kolory z prawdziwej skali z zestawu: 0, 0,025, 0,05, 0,1, 0,2, 0,5, 0,75, 1 i 1,5 mg/l

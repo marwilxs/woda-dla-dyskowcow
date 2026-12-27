@@ -2,6 +2,12 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 2.5.1 (27 grudnia 2026)
+
+- przewodność rośnie w aplikacji także między pomiarami; dotąd po pominiętej podmianie zostawała na poziomie ostatniego wyniku
+- tempo wzrostu wynika z Twoich pomiarów i z ilości pokarmu, a na ekranie Dziś jest napisane, że to szacunek i od jakiego wyniku liczony
+- ten sam wzrost uwzględniają prognoza, ostrzeżenia, przepis na wodę i raport
+
 ## 2.5 (26 grudnia 2026)
 
 - nowe akwarium zakłada się w trzech krokach: zbiornik i ryby, skąd bierzesz wodę, pierwszy test; pola są puste, a na końcu od razu widać plan

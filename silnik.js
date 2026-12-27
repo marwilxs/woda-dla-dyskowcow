@@ -250,6 +250,27 @@ const Silnik = (() => {
     return dni ? { g: Math.max(0, suma / dni), dni, surowe: suma / dni } : null;
   };
 
+  // Tempo wzrostu przewodności (µS/cm dziennie). Sole przybywają z pokarmu i odchodów: około 1 µS/cm na każdy 1 mg/l NO₃ (propozycja, z przewodności jonów).
+  // Ten szacunek waży tyle co 2 dni pomiarów, więc im dłużej ktoś mierzy, tym bardziej liczą się jego wyniki.
+  const EC_NO3 = 1, EC_WAGA = 2, EC_DNI = 14;
+  const przyrostEC = (z, wpisy, wlew, no3) => {
+    const V = litry(z), s = [...wpisy].sort((a, b) => a.t - b.t), podm = s.filter(w => w.typ === 'podmiana' && w.l > 0), szac = EC_NO3 * (no3 || 0);
+    const miedzy = (a, b) => podm.filter(p => p.t > a.t && p.t <= b.t);
+    // z kilku wyników w ciągu 12 godzin, bez podmiany między nimi, liczy się ostatni (poprawka albo pomiar po dolewce)
+    const t = s.filter(w => jest(w.ec)).filter((w, i, l) => !l[i + 1] || l[i + 1].t - w.t > DZIEN / 2 || miedzy(w, l[i + 1]).length).slice(-8);
+    let suma = 0, dni = 0;
+    for (let i = 1; i < t.length; i++) {
+      const a = t[i - 1], b = t[i], d = (b.t - a.t) / DZIEN, pp = miedzy(a, b);
+      if (d < 0.9 || d > 30 || pp.some(p => !jest(p.ecW ?? wlew))) continue;
+      let c0 = a.ec, c1 = 0, kiedy = a.t; // jak w przyrost()
+      for (const p of pp) { const x = Math.min(1, p.l / V); c1 = (c1 + (p.t - kiedy) / DZIEN) * (1 - x); kiedy = p.t; c0 = poPodmianie(c0, p.ecW ?? wlew, x); }
+      c1 += (b.t - kiedy) / DZIEN;
+      if (c1 > 0.05) { suma += ((b.ec - c0) / c1) * d; dni += d; }
+    }
+    const g = (suma + szac * EC_WAGA) / (dni + EC_WAGA);
+    return { g: zakres(g, 0, 0.05 * (t.at(-1)?.ec ?? 0)), dni }; // najwyżej 5% dziennie, żeby jeden błędny wynik nie zepsuł planu
+  };
+
   const dojrzalosc = wpisy => {
     const s = wpisy.filter(w => jest(w.nh4) && jest(w.no2)).sort((a, b) => b.t - a.t);
     if (!s.length) return { stan: 'nieznany', dni: 0 };
@@ -346,15 +367,16 @@ const Silnik = (() => {
     const s = { Cmax: c.no3, Cryb: c.no3Ryb, fosfor, Cin, ECin, g, xmax, baza, kwas, alarm };
 
     // stan „na teraz”: ostatni test + przyrost − podmiany po teście
+    const gEC = przyrostEC(z, wpisy.filter(q => q.t <= teraz), ECin, g ?? kar.no3);
     const teraz0 = (k, tempo, wlew) => {
       if (!o[k]) return null;
-      let v = o[k].v, k0 = o[k].t;
+      let v = o[k].v, k0 = o[k].t; const ile = a => (tempo * Math.min(k === 'ec' ? EC_DNI : Infinity, Math.max(0, a - k0) / DZIEN)); // dalej niż 2 tygodnie nie zgadujemy przewodności
       for (const p of wpisy.filter(q => q.typ === 'podmiana' && q.l > 0 && q.t > o[k].t && q.t <= teraz).sort((a, b) => a.t - b.t)) {
-        v = poPodmianie(v + (tempo * (p.t - k0)) / DZIEN, (k === 'ec' && jest(p.ecW) ? p.ecW : wlew) ?? v, Math.min(1, p.l / V)); k0 = p.t;
+        v = poPodmianie(v + ile(p.t), (k === 'ec' && jest(p.ecW) ? p.ecW : wlew) ?? v, Math.min(1, p.l / V)); k0 = p.t;
       }
-      return v + (tempo * Math.max(0, teraz - k0)) / DZIEN;
+      return v + ile(teraz);
     };
-    const C = teraz0('no3', g ?? 0, Cin), EC = teraz0('ec', 0, ECin), P = c.po4 ? teraz0('po4', gP ?? 0, Pin) : null, kr = krok(s, { C, EC, P });
+    const C = teraz0('no3', g ?? 0, Cin), EC = teraz0('ec', gEC.g, ECin), P = c.po4 ? teraz0('po4', gP ?? 0, Pin) : null, kr = krok(s, { C, EC, P });
     const ost = wpisy.filter(q => q.typ === 'podmiana').sort((a, b) => b.t - a.t)[0] || null;
     let termin = ost ? ost.t + kr.n * DZIEN : teraz;
     if (jest(C) && g > 0 && !kwas) termin = Math.min(termin, teraz + Math.max(0, (c.no3 - C) / g) * DZIEN);
@@ -364,7 +386,7 @@ const Silnik = (() => {
     // ile pokarmu udźwignie podmiana 50% co 2 dni (odłów: 25% co 2 dni)
     const gmax = (xmax / 2) * Math.max(0, c.no3Ryb - Cin), naGram = kar.g ? kar.no3 / kar.g : 0;
     const gKar = g ?? kar.no3, karmMax = kar.g && gKar > 0 ? (g !== null ? (kar.g * gmax) / g : gmax / naGram) : null;
-    return { V, l, zw, zef: z, limit: c.no3, limitRyb: c.no3Ryb, glonyStop, glonyWoda, P, Pin, gP, po4Nierealne, przezPO4, bezSody, x: kr.x, n: kr.n, termin, zrodlo, powod: kr.powod, uciety: kr.uciety, niewykonalne, kwas, kwasNh4: !!kwas && nh4 !== null, alarm, g, gKarm: kar.no3, C, EC, ECin, Cin, nh3, ost, karmMax, s, po: { ec: jest(EC) && jest(ECin) ? poPodmianie(EC, ECin, kr.x) : null, no3: jest(C) ? poPodmianie(C, Cin, kr.x) : null } };
+    return { V, l, zw, zef: z, limit: c.no3, limitRyb: c.no3Ryb, glonyStop, glonyWoda, P, Pin, gP, po4Nierealne, przezPO4, bezSody, x: kr.x, n: kr.n, termin, zrodlo, powod: kr.powod, uciety: kr.uciety, niewykonalne, kwas, kwasNh4: !!kwas && nh4 !== null, alarm, g, gKarm: kar.no3, C, EC, gEC: gEC.g, gECdni: gEC.dni, ECin, Cin, nh3, ost, karmMax, s, po: { ec: jest(EC) && jest(ECin) ? poPodmianie(EC, ECin, kr.x) : null, no3: jest(C) ? poPodmianie(C, Cin, kr.x) : null } };
   };
 
   // Prognoza: te same reguły powtarzane w kolejnych dniach. zwyczaj = {x, n} do porównania.
@@ -373,6 +395,7 @@ const Silnik = (() => {
       const pkt = []; let C = p.C, EC = p.EC, P = p.P, nast = 0;
       for (let d = 0; d <= dni; d++) {
         if (d && jest(C)) C += p.g ?? 0;
+        if (d && jest(EC)) EC += p.gEC ?? 0;
         if (d && jest(P)) P += p.gP ?? 0;
         pkt.push({ d, no3: C, ec: EC });
         if (d >= nast - 1e-9) { const r = regula({ C, EC, P }); if (jest(P)) P = poPodmianie(P, p.Pin, r.x); if (jest(C)) C = poPodmianie(C, p.Cin, r.x); if (jest(EC) && jest(p.ECin)) EC = poPodmianie(EC, p.ECin, r.x); nast = Math.max(d + 1, nast + r.n); }
@@ -431,9 +454,9 @@ const Silnik = (() => {
       else if (zuzycie > 0 && dni < p.n) dod('uwaga', tl`KH spadnie poniżej 1 za około ${f1(Math.max(1, dni), 0)} dni`, tl`Filtr zużywa około ${f1(zuzycie)} °dKH dziennie${p.g === null ? tl(' według karmienia') : ''}. Podmieniaj częściej albo daj więcej KH w wodzie do podmiany.`);
     }
     const eo = o.ec?.poprz; if (eo && o.ec.t - eo.t <= 4 * DZIEN && Math.abs(o.ec.v / eo.v - 1) > 0.25) dod('uwaga', tl`Przewodność skoczyła z ${f1(eo.v, 0)} na ${f1(o.ec.v, 0)} µS/cm`, tl('Dla ryb ważniejsza jest stabilność niż sama liczba. Następne zmiany rozłóż na kilka dni.'));
-    if (o.ec) { const ec = p.EC, oc = ocena('ec', ec, z); // z podmianami zrobionymi po pomiarze
-      if (oc === 'uwaga') dod('uwaga', tl`Przewodność ${f1(ec, 0)} µS/cm`, odlow || z.profil === 'tarlo' ? tl`Dla tego profilu zakres to ${c.p.ec.join('–')} µS/cm.` : tl('To więcej niż najwyższa wartość w relacjach z forum PKMD (1200). Obniżaj ją stopniowo.'));
-      else if (oc === 'info' && ec > c.p.ec[1] && !odlow) dod('info', tl`Przewodność ${f1(ec, 0)} µS/cm, powyżej profilu`, tl('Ryby hodowlane dobrze znoszą stabilną, twardszą wodę. Nie musisz jej zbijać.')); }
+    if (o.ec) { const ec = p.EC, oc = ocena('ec', ec, z), ok = Math.abs(ec - o.ec.v) > 5; // na teraz: z podmianami i wzrostem po pomiarze
+      if (oc === 'uwaga') dod('uwaga', ok ? tl`Przewodność około ${f1(ec, 0)} µS/cm` : tl`Przewodność ${f1(ec, 0)} µS/cm`, odlow || z.profil === 'tarlo' ? tl`Dla tego profilu zakres to ${c.p.ec.join('–')} µS/cm.` : tl('To więcej niż najwyższa wartość w relacjach z forum PKMD (1200). Obniżaj ją stopniowo.'));
+      else if (oc === 'info' && ec > c.p.ec[1] && !odlow) dod('info', ok ? tl`Przewodność około ${f1(ec, 0)} µS/cm, powyżej profilu` : tl`Przewodność ${f1(ec, 0)} µS/cm, powyżej profilu`, tl('Ryby hodowlane dobrze znoszą stabilną, twardszą wodę. Nie musisz jej zbijać.')); }
     if (p.karmMax !== null && karmienie(z).g > p.karmMax * 1.1) dod(p.g !== null ? 'uwaga' : 'info', tl`Pokarmu jest dużo: około ${f1(karmienie(z).g, 0)} g dziennie`, tl`${p.g !== null ? tl('Według Twoich testów') : tl('Według wzoru z karmienia, bez udziału roślin,')} azotany rosną o ${f1(p.g ?? p.gKarm)} mg/l dziennie. Podmiana ${odlow ? '25' : '50'}% co 2 dni utrzyma limit przy około ${f1(p.karmMax, 0)} g dziennie.${p.g === null ? tl(' Dwa testy NO₃ w odstępie 2–4 dni pokażą prawdziwe tempo.') : ''}`);
     const ob = obsada(z); if (ob !== null && !c.p.mlode && (z.dlRyb ?? 12) >= 10 && ob < 50) dod(ob < 40 ? 'uwaga' : 'info', tl`${f1(ob, 0)} l wody na dyskowca`, tl('Norma w aplikacji to 50 l, a poniżej 40 l ostrzega. Gęsta obsada wymaga częstszych podmian i mocnego napowietrzania.'));
     const fi = filtracja(z); if (fi.przeplyw > 0 && (fi.obrot < 2 || fi.obrot > 4)) dod('info', tl`Filtr obraca wodę ${f1(fi.obrot)} razy na godzinę`, tl`Celem jest 2–4 razy przy łagodnym nurcie.${fi.zmierzony ? '' : tl(' Liczę 60% przepływu z pudełka. Zmierz go wiadrem i stoperem.')}`);
@@ -497,6 +520,6 @@ const Silnik = (() => {
     return { plan: p, wiersze, ostrz, stan: jestOc('alarm') ? 'alarm' : !['nh4', 'no2', 'no3', 'ph'].every(mam) ? 'brak' : jestOc('uwaga') ? 'uwaga' : 'ok' };
   };
 
-  return { raport, GLONY, RODZAJE, OCENY, MOC, glony, bezGlonow, DZIEN, PROFILE, MINERALY, POKARMY, OSLONY, WYSTROJE, METODY, SKLADNIKI, KSZTALTY, POLA, HARMONOGRAM, jest, brutto, powierzchnia, litry, cele, obsada, gramy, bialko, karmienie, udzialNH3, poPodmianie, parowanieWzor, parowanie, przepis, ostatnie, przyrost, dojrzalosc, harmonogram, plan, prognoza, dojscie, filtracja, ocena, ostrzezenia };
+  return { raport, GLONY, RODZAJE, OCENY, MOC, glony, bezGlonow, DZIEN, PROFILE, MINERALY, POKARMY, OSLONY, WYSTROJE, METODY, SKLADNIKI, KSZTALTY, POLA, HARMONOGRAM, jest, brutto, powierzchnia, litry, cele, obsada, gramy, bialko, karmienie, udzialNH3, poPodmianie, parowanieWzor, parowanie, przepis, ostatnie, przyrost, przyrostEC, dojrzalosc, harmonogram, plan, prognoza, dojscie, filtracja, ocena, ostrzezenia };
 })();
 if (typeof module !== 'undefined') module.exports = Silnik;

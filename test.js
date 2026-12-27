@@ -25,7 +25,15 @@ const wm=[{t:T,typ:'pomiar',ec:1300,ph:5.5,temp:28.5},{t:T-2*D,typ:'pomiar',paro
 {const l=[...wm,{t:T,typ:'pomiar',no3:200,nh4:0,no2:.1,ph:7,kh:3}];const p=S.plan(M,l,T);A(p.x<=.3&&p.n===1);bl(p.x,.248,.003,'limit EC')}
 {const l=[{t:T,typ:'pomiar',ph:8,nh4:.5,temp:28}];A(S.ostrzezenia(M,l,T)[0].tytul.includes('Toksyczny'))}
 // pomiar przewodności zapisany razem z podmianą jest ważniejszy niż rozcieńczanie
-{const l=[{t:T-2*36e5,typ:'pomiar',ec:1404}],e=x=>S.plan(M,[...l,{t:T-36e5,typ:'podmiana',l:30,...x}],T).EC;bl(e({ecW:1280}),1388.5,.01,'nowa woda');bl(e({ec:1280}),1280,0,'po podmianie');bl(e({ec:1280,ecW:412}),1280,0,'oba pola');A(S.ostrzezenia(M,[...l,{t:T-36e5,typ:'podmiana',l:30,ec:1280}],T).some(o=>/Przewodność 1\s?280/.test(o.tytul)))}
+{const l=[{t:T-2*36e5,typ:'pomiar',ec:1404}],e=x=>S.plan(M,[...l,{t:T-36e5,typ:'podmiana',l:30,...x}],T).EC;bl(e({ecW:1280}),1388.5,2,'nowa woda');bl(e({ec:1280}),1280,1,'po podmianie');bl(e({ec:1280,ecW:412}),1280,1,'oba pola');A(S.ostrzezenia(M,[...l,{t:T-36e5,typ:'podmiana',l:30,ec:1280}],T).some(o=>/Przewodność 1\s?28\d/.test(o.tytul)))}
+// przewodność rośnie między pomiarami, także bez podmiany; tempo z pomiarów i z karmienia
+{const e=(d,ec,x)=>({t:T-d*D,typ:'pomiar',ec,...x}),p=l=>S.plan(M,l,T),pd=(d,x)=>({t:T-d*D,typ:'podmiana',l:60,...x}),kar=S.karmienie(M).no3,z0={...M,pokarmy:[]},rate=(l,z=z0,no3=0)=>S.przyrostEC(z,l,250,no3);
+bl(p([e(0,1280)]).EC,1280,0,'świeży wynik');bl(p([e(1,1280)]).EC,1280+kar,.01,'dzień bez podmiany');A(p([e(2,1280)]).EC>p([e(1,1280)]).EC);bl(p([e(60,1280)]).EC,1280+14*kar,.01,'najwyżej 2 tygodnie');
+bl(rate([e(6,1000),e(0,1080)]).g,10,.01,'80 przez 6 dni i 2 dni szacunku 0');bl(rate([e(6,1000),e(0,1080)],M,40/3).g,40/3,.01,'zgodne źródła');
+{let C=1000;const l=[e(6,1000)];for(let i=1;i<=6;i++){C+=20;if(i===2||i===4){C=S.poPodmianie(C,250,.25);l.push(pd(6-i))}}bl(rate([...l,e(0,C)],z0,20).g,20,.01,'podmiany po drodze')}
+bl(rate([e(2,1000),e(.01,1100),e(0,1040)]).g,rate([e(2,1000),e(0,1040)]).g,.001,'poprawiony wynik');A.equal(rate([e(5,1000),e(0,700)]).g,0);bl(rate([e(1,300),e(0,1300)]).g,65,.01,'limit 5%');
+A.equal(S.przyrostEC(z0,[e(4,1000),pd(2),e(0,900)],null,0).dni,0);
+const q=S.prognoza(p([e(0,1280)]),3,{x:0,n:1});bl(q.zwyczaj[3].ec,1280+3*kar,.01,'prognoza bez podmian');A(S.ostrzezenia(M,[e(2,1280)],T).some(o=>/Przewodność około 1/.test(o.tytul)));n+=5}
 // kwaśna woda bez NH4: przepis z domu bez sody, po NH4 = 0 soda wraca
 {const zd={...M,metoda:'dom',zapasy:{ro:true,cacl2:true,mgso4:true,nahco3:true}},so=l=>{const p=S.plan(zd,l,T);return[p.bezSody,S.przepis(p.zw,30).skladniki.some(s=>s.co.includes('Soda'))]};A.deepEqual(so([{t:T,typ:'pomiar',ph:5.5,ec:1280}]),[true,false]);A.deepEqual(so([{t:T,typ:'pomiar',ph:5.5,ec:1280,nh4:0}]),[false,true]);A.deepEqual(so([{t:T,typ:'pomiar',ph:7}]),[false,true]);n+=3}
 // gotowe akwaria: litry producenta i powierzchnia delty

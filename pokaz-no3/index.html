@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Test NO₃ krok po kroku</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--zolty:#f6d75c;--ink:#33091b;--cichy:#76505f;--czer:#c8004a;--blady:#fdf3cf;--nag:Outfit,system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--zolty);color:var(--ink);font:400 17px/1.45 var(--nag);-webkit-tap-highlight-color:transparent}
+button,input,.plik{font:inherit;color:inherit}
+[hidden]{display:none!important}
+#app{height:100dvh;max-width:480px;margin:auto;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:8px;padding:max(10px,env(safe-area-inset-top)) 14px 6px}
+header b{flex:1;font-weight:600;text-align:center}
+.ikona{width:44px;height:44px;border:0;border-radius:50%;background:#fff8;display:grid;place-items:center;cursor:pointer}
+.ikona[aria-pressed=true]{background:var(--ink);color:#fff}
+.ikona svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#postep{display:flex;gap:4px;padding:4px 18px 0}
+#postep i{flex:1;height:5px;border-radius:3px;background:#33091b26}#postep i.ok{background:var(--ink)}
+#scena{flex:1;min-height:150px;display:grid;place-items:center;overflow:hidden}
+#scena>svg{width:100%;height:100%;max-height:430px}
+#panel{background:#fff;border-radius:28px 28px 0 0;padding:22px 20px max(18px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+h1{font-size:29px;line-height:1.1;font-weight:700;margin:0;text-wrap:balance}
+p{margin:0}.m{font-size:15px;color:var(--cichy)}
+.g,.plik{min-height:58px;border:0;border-radius:18px;background:var(--czer);color:#fff;font-weight:600;font-size:19px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;transition:transform .12s}
+.g:active,.plik:active{transform:scale(.97)}
+.d{min-height:48px;border:0;border-radius:16px;background:var(--blady);font-weight:500;cursor:pointer;width:100%}
+.plik input{position:absolute;opacity:0;width:1px;height:1px}.plik:focus-within,:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.kropki{display:flex;gap:8px;justify-content:center}.kropki i{width:26px;height:34px;color:#33091b22}.kropki i.ok{color:var(--czer)}.kropki svg{width:100%;height:100%}
+.krop{min-height:104px;font-size:26px}
+.czas{font-size:68px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;text-align:center}
+.pola{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pola button{border:0;background:none;padding:4px 0;cursor:pointer;font-weight:600;font-size:18px;min-height:78px;border-radius:14px}
+.pola i{display:block;width:52px;height:52px;border-radius:50%;margin:0 auto 4px}
+.pola button:hover{background:var(--blady)}
+.sklad{display:flex;flex-wrap:wrap;gap:6px}.sklad span{background:var(--blady);border-radius:10px;padding:5px 11px;font-size:15px}
+.kadr{position:relative;width:100%;touch-action:manipulation}.kadr canvas{width:100%;display:block;border-radius:16px;cursor:crosshair}
+.kadr u{position:absolute;width:26px;height:26px;margin:-13px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px var(--ink);pointer-events:none}
+.kadr u.f{background:#fff;color:var(--ink);text-decoration:none;font:700 14px/20px var(--nag);text-align:center}
+.wynik{font-size:76px;line-height:.95;font-weight:700;letter-spacing:-.03em}.wynik small{font-size:24px;letter-spacing:0;font-weight:500}
+.pasek{position:relative;display:flex;border-radius:16px;height:36px;margin-top:14px;background:#fff;padding:5px}
+.pasek i{flex:1}.pasek i:first-child{border-radius:12px 0 0 12px}.pasek i:last-child{border-radius:0 12px 12px 0}.pasek i.tu{box-shadow:0 0 0 4px var(--ink);border-radius:8px;z-index:1}
+.podp{display:flex;font-size:14px;color:var(--cichy);margin-top:6px}.podp span{flex:1;text-align:center}
+.hist{display:flex;gap:10px;font-size:15px;overflow-x:auto}.hist span{flex:none;background:var(--blady);border-radius:12px;padding:7px 12px}
+.przew #scena{flex:none;height:auto;min-height:0;padding:12px 16px 16px}.przew #panel{flex:1}
+.przew #app{height:auto;min-height:100dvh}
+@keyframes spada{0%{transform:translateY(0);opacity:1}80%{transform:translateY(92px);opacity:1}100%{transform:translateY(98px);opacity:0}}.spada{animation:spada .45s cubic-bezier(.5,0,.9,.6) forwards}
+@keyframes wstrzas{0%,100%{transform:rotate(-13deg)}50%{transform:rotate(13deg)}}.wstrzas{animation:wstrzas .32s ease-in-out infinite;transform-origin:180px 190px}
+@keyframes nalej{from{transform:scaleY(.04)}to{transform:scaleY(1)}}.nalej{animation:nalej 1.8s ease-out both;transform-origin:180px 270px}
+@keyframes tlok{from{transform:translateY(-52px)}to{transform:none}}.tlok{animation:tlok 1.8s ease-out both}
+@keyframes sypie{0%{transform:rotate(0)}100%{transform:rotate(28deg)}}.sypie{animation:sypie 1s .3s ease-in-out both;transform-origin:225px 62px}
+@keyframes proszek{0%{transform:none;opacity:0}20%{opacity:1}100%{transform:translateY(120px);opacity:0}}.proszek{animation:proszek 1.1s .9s ease-in infinite}
+@keyframes wejdz{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}#panel>*,#scena>svg{animation:wejdz .32s both}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important}}
+@media(max-height:740px){.start #scena>svg{max-height:150px}.start .sklad span{padding:3px 9px}}
+@media(max-height:640px){.krop{min-height:76px}.czas{font-size:52px}h1{font-size:25px}#panel{padding-top:16px;gap:9px}}
+</style>
+</head>
+<body>
+<div id="app">
+<header><button class="ikona" id="wstecz" aria-label="Poprzedni krok"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b>Test NO₃, azotany</b><button class="ikona" id="glos" aria-pressed="false" aria-label="Czytaj kroki na głos"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg></button></header>
+<div id="postep" aria-hidden="true"></div>
+<div id="scena"></div>
+<main id="panel"></main>
+</div>
+<script>
+{
+// Odczyt koloru przeniesiony z testy.js
+const P3 = [[.4865709, .2656677, .1982173], [.2289746, .6917385, .0792869], [0, .0451134, 1.0439444]], SRGB = [[.4123908, .3575843, .1804808], [.2126390, .7151687, .0721923], [.0193308, .1191948, .9505322]];
+const lin = c => c.map(v => ((v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4));
+function lab(c, biel, p3) {
+  const M = p3 ? P3 : SRGB, w = lin(biel), n = lin(c).map((v, i) => Math.min(v / w[i], 1.2));
+  const [x, y, zz] = M.map(r => { const v = (r[0] * n[0] + r[1] * n[1] + r[2] * n[2]) / (r[0] + r[1] + r[2]); return v > .008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116; });
+  return [116 * y - 16, 500 * (x - y), 200 * (y - zz)];
+}
+const jasnosc = c => { const l = lin(c); return .2126 * l[0] + .7152 * l[1] + .0722 * l[2]; };
+// pola: kolory pól od lewej, biele: papier między sąsiednimi polami (o jeden mniej), fiolka i bielF. Kolory 0–255.
+// Zwraca { blad } albo { poz, od, do, rozn, pewnosc }; poz 3,5 = w połowie między polem 3 i 4 (liczonymi od zera). Progi to propozycje.
+function odczyt({ pola, biele, fiolka, bielF, p3 }) {
+  const n = pola.length;
+  if (biele.some((b, i) => jasnosc(b) < .06)) return { blad: 'ciemno' };
+  if (biele.some((b, i) => jasnosc(b) < .95 * Math.max(jasnosc(pola[i]), jasnosc(pola[i + 1])))) return { blad: 'biel' };
+  const swiatlo = Math.min(...biele.map(b => { const l = lin(b); return Math.min(...l) / Math.max(...l); }));
+  if (swiatlo < .55) return { blad: 'swiatlo' };
+  if (jasnosc(fiolka) < .004) return { blad: 'ciemno' };
+  const L = pola.map((c, i) => { const s = [biele[i - 1], biele[i]].filter(Boolean); return lab(c, [0, 1, 2].map(k => s.reduce((a, b) => a + b[k], 0) / s.length), p3); }), v = lab(fiolka, bielF, p3);
+  const odl = [];
+  for (let i = 0; i < n - 1; i++) for (let k = 0; k <= 20; k++) if (k < 20 || i === n - 2) { const t = k / 20; odl.push([i + t, Math.hypot(...v.map((q, j) => q - L[i][j] - t * (L[i + 1][j] - L[i][j])))]); }
+  const [poz, rozn] = odl.reduce((a, b) => (b[1] < a[1] ? b : a)), blisko = odl.filter(o => o[1] <= rozn * 1.15 + 2).map(o => o[0]);
+  return { poz, rozn, od: Math.floor(Math.min(...blisko)), do: Math.ceil(Math.max(...blisko)), pewnosc: rozn > 16 || swiatlo < .7 ? 'niska' : rozn > 8 ? 'srednia' : 'dobra' };
+}
+
+const $ = s => document.querySelector(s);
+const SKALA = [0, 2, 5, 10, 20, 50, 100, 150], BARWY = ['#f3d869', '#ffac3f', '#ff7e59', '#fc5a60', '#f7004b', '#d90050', '#aa004c', '#76003d'];
+const WODA = '#bfe6ee', PO1 = '#d8ecd2', PO3 = '#f7d67a', INK = '#33091b';
+const KROPLA = '<svg viewBox="0 0 26 34"><path d="M13 2q12 16 12 21a12 10 0 0 1-24 0q0-5 12-21z" fill="currentColor"/></svg>';
+
+// Rysunki: jedna fiolka, zmieniają się poziom, kolor i to, co jest nad nią
+const fiolka = ({ h = 130, kol = WODA, korek, klasa = '', wl = '' } = {}) => `<g class="${klasa}"><path d="M138 112h84v146a26 26 0 0 1-26 26h-32a26 26 0 0 1-26-26z" fill="#fff" fill-opacity=".62"/>${h ? `<clipPath id="kf"><path d="M143 112h74v145a22 22 0 0 1-22 22h-30a22 22 0 0 1-22-22z"/></clipPath><g clip-path="url(#kf)"><g class="${wl}"><rect x="138" y="${280 - h}" width="84" height="${h}" fill="${kol}"/><rect x="138" y="${280 - h}" width="84" height="7" fill="#fff" fill-opacity=".45"/></g></g>` : ''}<path d="M150 124v128" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".75"/><path d="M130 110h100M138 112v146a26 26 0 0 0 26 26h32a26 26 0 0 0 26-26V112" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>${korek ? `<rect x="134" y="84" width="92" height="30" rx="8" fill="${INK}"/>` : ''}</g>`;
+const butelka = nr => `<path d="M170 78h20l-5 16h-10z" fill="${INK}"/><rect x="146" y="8" width="68" height="72" rx="12" fill="#fff" stroke="${INK}" stroke-width="5"/><text x="180" y="58" text-anchor="middle" font-size="40" font-weight="700" fill="${INK}">${nr}</text><g id="krople"></g>`;
+const rys = s => `<svg viewBox="40 0 280 300" aria-hidden="true">${s}</svg>`;
+const stol = '<ellipse cx="180" cy="286" rx="92" ry="9" fill="#33091b" opacity=".13"/>';
+
+const KROKI = [
+  { typ: 'start' },
+  { typ: 'dalej', t: 'Przepłucz fiolkę 3 razy', o: 'Użyj wody z akwarium. Przepłucz też strzykawkę.', r: () => stol + fiolka({ h: 60, klasa: 'wstrzas' }) , b: 'Gotowe' },
+  { typ: 'dalej', t: 'Nalej 10 ml wody', o: 'Odmierz strzykawką, bez pęcherzyków powietrza.', r: () => stol + fiolka({ wl: 'nalej' }) + `<rect x="160" y="34" width="40" height="62" rx="5" fill="#fff" stroke="${INK}" stroke-width="5"/><path d="M180 98v16" stroke="${INK}" stroke-width="6" stroke-linecap="round"/><g class="tlok"><path d="M180 60v26M166 86h28" stroke="${INK}" stroke-width="8" stroke-linecap="round"/><path d="M180 60V52" stroke="${INK}" stroke-width="8"/></g>`, b: 'Jest 10 ml' },
+  { typ: 'krople', nr: 1, ile: 7, t: '7 kropli z butelki 1', o: 'Stuknij po każdej kropli.', kol: WODA },
+  { typ: 'czas', s: 15, t: 'Zamknij, wymieszaj i odstaw', o: 'Gdy wymieszasz, włącz minutnik.', w: 'Fiolka stoi 15 sekund', kol: PO1, b: 'Wymieszane, start' },
+  { typ: 'dalej', t: 'Jedna płaska łyżeczka proszku 2', o: 'Nabierz szpatułką i wyrównaj, potem zamknij fiolkę.', r: () => stol + fiolka({ kol: PO1 }) + `<g class="sypie"><path d="M225 62h84" stroke="${INK}" stroke-width="9" stroke-linecap="round"/><path d="M164 58h62a31 18 0 0 1-62 0z" fill="#fff" stroke="${INK}" stroke-width="5"/><path d="M170 57q25-20 50 0z" fill="#b9a3ad"/></g><g class="proszek" fill="#a58c98"><circle cx="172" cy="96" r="4"/><circle cx="184" cy="90" r="4"/><circle cx="178" cy="108" r="3"/><circle cx="191" cy="104" r="3"/></g>`, b: 'Wsypane i zamknięte' },
+  { typ: 'czas', s: 60, t: 'Wytrząsaj energicznie przez minutę', o: 'Nie skracaj, od tego zależy wynik.', w: 'Wytrząsaj, nie przerywaj', kol: '#d9ddd0', b: 'Zaczynam', trzes: true },
+  { typ: 'krople', nr: 3, ile: 7, t: '7 kropli z butelki 3', o: 'Stuknij po każdej kropli.', kol: '#d9ddd0' },
+  { typ: 'czas', s: 300, t: 'Wymieszaj i odczekaj 5 minut', o: 'Kolor pojawi się sam. Możesz odłożyć telefon.', w: 'Kolor się rozwija', kol: PO3, b: 'Wymieszane, start' },
+  { typ: 'odczyt' },
+  { typ: 'zdjecie' },
+  { typ: 'wynik' },
+];
+const ODCZYT = 9, ZDJECIE = 10, WYNIK = 11;
+let nr = 0, licz = 0, koniec = 0, zegar = 0, wynik = null, foto = null, dzwiek = null, blokada = null, glosno = false;
+
+const ton = (f, s = .12, v = .12) => { try { dzwiek ||= new (window.AudioContext || window.webkitAudioContext)(); dzwiek.resume?.(); const o = dzwiek.createOscillator(), g = dzwiek.createGain(); o.frequency.value = f; g.gain.setValueAtTime(v, dzwiek.currentTime); g.gain.exponentialRampToValueAtTime(.001, dzwiek.currentTime + s); o.connect(g).connect(dzwiek.destination); o.start(); o.stop(dzwiek.currentTime + s); } catch { /* bez dźwięku */ } };
+const mow = t => { if (!glosno || !window.speechSynthesis) return; speechSynthesis.cancel(); const w = new SpeechSynthesisUtterance(t); w.lang = 'pl-PL'; speechSynthesis.speak(w); };
+const czuwaj = async tak => { try { if (tak) blokada = await navigator.wakeLock?.request('screen'); else { await blokada?.release(); blokada = null; } } catch { /* ekran może zgasnąć */ } };
+const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const historia = () => { try { return JSON.parse(localStorage.getItem('pokaz-no3') || '[]'); } catch { return []; } };
+const idz = n => { nr = Math.max(0, Math.min(n, KROKI.length - 1)); licz = 0; clearInterval(zegar); zegar = 0; pokaz(); };
+
+function pokaz() {
+  const k = KROKI[nr], sc = $('#scena'), p = $('#panel');
+  document.body.classList.toggle('przew', ['zdjecie', 'odczyt', 'wynik', 'start'].includes(k.typ));
+  document.body.classList.toggle('start', k.typ === 'start');
+  $('#wstecz').style.visibility = nr ? 'visible' : 'hidden';
+  $('#postep').innerHTML = KROKI.slice(1, 10).map((_, i) => `<i class="${i < nr ? 'ok' : ''}"></i>`).join('');
+  $('#postep').style.visibility = nr ? 'visible' : 'hidden';
+  if (k.typ === 'start') {
+    sc.innerHTML = `<svg viewBox="0 0 360 250" aria-hidden="true"><ellipse cx="180" cy="236" rx="160" ry="9" fill="${INK}" opacity=".13"/>${BARWY.map((b, i) => `<g transform="translate(${8 + i * 43} ${Math.abs(3.5 - i) * 6})"><path d="M4 78h34v122a16 16 0 0 1-16 16h-2a16 16 0 0 1-16-16z" fill="${b}"/><path d="M0 48h42M4 48v152a16 16 0 0 0 16 16h2a16 16 0 0 0 16-16V48" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/><path d="M12 60v128" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".6"/></g>`).join('')}</svg>`;
+    p.innerHTML = '<h1>Zmierz azotany krok po kroku</h1><p>Poprowadzę Cię przez cały test. Zajmie około 10 minut, z tego 5 minut to czekanie.</p><div class="sklad"><span>Fiolka z korkiem</span><span>Strzykawka</span><span>Butelki 1 i 3</span><span>Proszek 2</span><span>Szpatułka</span><span>Skala barw</span></div><p class="m">Trzymaj odczynniki z dala od dzieci. To pokaz przygotowany według ulotki Aquatest NO₃, nie aplikacja producenta.</p><button class="g" data-a="dalej">Zaczynamy</button>';
+  } else if (k.typ === 'dalej') {
+    sc.innerHTML = rys(k.r()); p.innerHTML = `<h1>${k.t}</h1><p>${k.o}</p><button class="g" data-a="dalej">${k.b}</button>`;
+  } else if (k.typ === 'krople') {
+    sc.innerHTML = rys(stol + fiolka({ kol: k.kol }) + butelka(k.nr));
+    p.innerHTML = `<h1>${k.t}</h1><p>${k.o}</p><div class="kropki" role="img" aria-label="Licznik kropli">${`<i>${KROPLA}</i>`.repeat(k.ile)}</div><button class="g krop" data-a="kropla">Kropla <span id="ile">0 z ${k.ile}</span></button>`;
+  } else if (k.typ === 'czas') {
+    sc.innerHTML = rys(stol + fiolka({ kol: k.kol, korek: true })); p.innerHTML = `<h1>${k.t}</h1><p id="opis">${k.o}</p><button class="g" data-a="start">${k.b}</button>`;
+  } else if (k.typ === 'odczyt') {
+    sc.innerHTML = ''; wynik = null;
+    p.innerHTML = `<h1>Jaki kolor ma woda?</h1><p>Zdejmij korek, trzymaj fiolkę nad białym papierem skali i patrz z góry w świetle dziennym.</p><label class="plik"><input id="plik" type="file" accept="image/*">Zrób zdjęcie, pomogę odczytać</label><p class="m">Albo porównaj z papierową skalą i wybierz pole:</p><div class="pola">${SKALA.map((v, i) => `<button data-a="pole" data-i="${i}"><i style="background:${BARWY[i]}"></i>${v}</button>`).join('')}</div>`;
+    $('#plik').onchange = e => e.target.files[0] && wczytaj(e.target.files[0]);
+  } else if (k.typ === 'zdjecie') zdjecie();
+  else pokazWynik();
+  if (k.t) mow(`${k.t}. ${k.o}`);
+  scrollTo(0, 0);
+}
+function kropla() {
+  const k = KROKI[nr]; if (licz >= k.ile) return;
+  licz++; ton(520 + licz * 40); navigator.vibrate?.(20);
+  document.querySelectorAll('.kropki i').forEach((x, i) => x.classList.toggle('ok', i < licz)); $('#ile').textContent = `${licz} z ${k.ile}`;
+  $('#krople').innerHTML = `<g class="spada"><path d="M180 96q9 12 9 17a9 8 0 0 1-18 0q0-5 9-17z" fill="${INK}"/></g>`;
+  if (licz === k.ile) setTimeout(() => KROKI[nr] === k && idz(nr + 1), 700);
+}
+function start() {
+  const k = KROKI[nr]; koniec = Date.now() + k.s * 1000; ton(660); czuwaj(true);
+  $('#scena').innerHTML = rys(stol + fiolka({ kol: k.kol, korek: true, klasa: k.trzes ? 'wstrzas' : '' }));
+  $('#panel').innerHTML = `<h1>${k.w}</h1><div class="czas" role="timer">${mmss(k.s)}</div><p class="m" style="text-align:center">Gdy czas minie, usłyszysz sygnał i przejdę dalej.</p><button class="d" data-a="pomin">Pomiń czekanie (tylko w pokazie)</button>`;
+  zegar = setInterval(() => { const z = Math.max(0, Math.ceil((koniec - Date.now()) / 1000)); $('.czas').textContent = mmss(z); if (!z) { ton(880, .5, .2); navigator.vibrate?.([200, 100, 200]); czuwaj(false); idz(nr + 1); } }, 100);
+}
+
+// Zdjęcie: trzy dotknięcia, dalej liczy ten sam odczyt co w aplikacji Woda dla dyskowców. Zdjęcie nie opuszcza telefonu.
+async function wczytaj(plik) {
+  const im = new Image(), u = URL.createObjectURL(plik); im.src = u;
+  try { await im.decode(); } catch { return void ($('.m').textContent = 'Nie udało się otworzyć zdjęcia. Wybierz plik JPG albo PNG.'); } finally { URL.revokeObjectURL(u); }
+  const m = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * m); c.height = Math.round(im.naturalHeight * m);
+  const x = c.getContext('2d', { colorSpace: 'display-p3', willReadFrequently: true }); x.drawImage(im, 0, 0, c.width, c.height);
+  foto = { c, x, p3: x.getContextAttributes?.().colorSpace === 'display-p3', pkt: [] }; idz(ZDJECIE);
+}
+const POLECENIA = ['Dotknij środka pierwszego pola (0)', 'Dotknij środka ostatniego pola (150)', 'Dotknij wody w fiolce'];
+function zdjecie() {
+  if (!foto) return idz(ODCZYT);
+  foto.pkt = []; $('#scena').innerHTML = '<div class="kadr"></div>'; $('.kadr').append(foto.c);
+  foto.c.onclick = e => { if (foto.pkt.length > 2) return; const r = foto.c.getBoundingClientRect(); foto.pkt.push([(e.clientX - r.left) / r.width * foto.c.width, (e.clientY - r.top) / r.height * foto.c.height]); ton(700); znaki(); };
+  znaki();
+}
+function znaki() {
+  const { c, pkt } = foto, n = SKALA.length; document.querySelectorAll('.kadr u').forEach(u => u.remove());
+  const zn = ([x, y], f) => $('.kadr').insertAdjacentHTML('beforeend', `<u class="${f ? 'f' : ''}" style="left:${x / c.width * 100}%;top:${y / c.height * 100}%">${f ? 'F' : ''}</u>`);
+  const pola = pkt.length > 1 ? SKALA.map((_, i) => [0, 1].map(j => pkt[0][j] + (pkt[1][j] - pkt[0][j]) * i / (n - 1))) : pkt.slice(0, 1);
+  pola.forEach(q => zn(q)); if (pkt[2]) zn(pkt[2], true);
+  if (pkt.length < 3) return void ($('#panel').innerHTML = `<h1>${POLECENIA[pkt.length]}</h1><p class="m">Krok ${pkt.length + 1} z 3. Zdjęcie zostaje w telefonie.</p><button class="d" data-a="oczami">Wolę wybrać pole sam</button>`);
+  const d = Math.hypot(pola[0][0] - pola.at(-1)[0], pola[0][1] - pola.at(-1)[1]) / (n - 1), sr = pola.slice(1).map((q, i) => [(q[0] + pola[i][0]) / 2, (q[1] + pola[i][1]) / 2]);
+  const blisko = sr.reduce((a, q, i) => Math.hypot(q[0] - pkt[2][0], q[1] - pkt[2][1]) < Math.hypot(sr[a][0] - pkt[2][0], sr[a][1] - pkt[2][1]) ? i : a, 0), biele = sr.map(q => kolor(q, d * .05));
+  const w = odczyt({ pola: pola.map(q => kolor(q, d * .1)), biele, fiolka: kolor(pkt[2], d * .1), bielF: biele[blisko], p3: foto.p3 });
+  if (w.blad || w.pewnosc === 'niska') {
+    const co = { ciemno: 'Zdjęcie jest za ciemne.', biel: 'Kółka nie trafiły w pola skali.', swiatlo: 'Światło jest kolorowe i zmienia barwy.' }[w.blad] || 'Kolor nie pasuje dokładnie do żadnego pola.';
+    return void ($('#panel').innerHTML = `<h1>Tego zdjęcia nie jestem pewien</h1><p>${co} Zrób zdjęcie przy oknie albo porównaj kolor z papierową skalą.</p><button class="g" data-a="oczami">Wróć do wyboru</button><button class="d" data-a="znowu">Zaznacz jeszcze raz</button>`);
+  }
+  const i = Math.floor(w.poz), r = w.poz - i, para = r > .2 && r < .8; wynik = { od: para ? i : Math.round(w.poz), do: para ? i + 1 : Math.round(w.poz), foto: true };
+  $('#panel').innerHTML = `<h1>${para ? `Między ${SKALA[wynik.od]} a ${SKALA[wynik.do]} mg/l` : `Około ${SKALA[wynik.od]} mg/l`}</h1><p>To podpowiedź ze zdjęcia. Zerknij jeszcze na papierową skalę.</p><button class="g" data-a="wynik">Zgadza się</button><button class="d" data-a="oczami">Wybiorę pole sam</button>`;
+}
+function kolor([x, y], r) { // mediana z kwadratu, więc pojedyncze odblaski nie szkodzą
+  r = Math.max(2, Math.round(r)); const d = foto.x.getImageData(Math.round(x) - r, Math.round(y) - r, 2 * r + 1, 2 * r + 1).data, k = [[], [], []];
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3]) for (let j = 0; j < 3; j++) k[j].push(d[i + j]);
+  return k.map(a => a.sort((p, q) => p - q)[a.length >> 1] ?? 0);
+}
+
+// Progi z ulotki Aquatest NO3
+const OCENY = [[40, 'Nieszkodliwe dla ryb', 'Według ulotki do 40 mg/l azotany nie szkodzą rybom i wspomagają rośliny. Wrażliwe gatunki mogą potrzebować niższych wartości.'], [80, 'Glony mogą rosnąć szybciej', 'Między 40 a 80 mg/l azotany sprzyjają glonom. Zaplanuj podmianę wody.'], [149, 'Podmień wodę', 'Od 80 mg/l azotany zaczynają szkodzić rybom. Ulotka zaleca wymianę wody.'], [Infinity, 'Podmień wodę jak najszybciej', 'Tak wysokie azotany są niebezpieczne dla ryb i roślin. Powtórz test, żeby potwierdzić wynik.']];
+const napis = w => w.od === w.do ? `${SKALA[w.od]}${w.od === 7 ? '+' : ''}` : `${SKALA[w.od]}–${SKALA[w.do]}`;
+function pokazWynik() {
+  if (!wynik) return idz(ODCZYT);
+  const o = OCENY.find(x => SKALA[wynik.do] <= x[0]), h = historia();
+  $('#scena').innerHTML = `<div style="width:100%"><div class="wynik">${napis(wynik)} <small>mg/l NO₃</small></div><div class="pasek">${BARWY.map((b, i) => `<i style="background:${b}"${i >= wynik.od && i <= wynik.do ? ' class="tu"' : ''}></i>`).join('')}</div><div class="podp">${SKALA.map(v => `<span>${v}</span>`).join('')}</div></div>`;
+  $('#panel').innerHTML = `<h1>${o[1]}</h1><p>${o[2]}</p><p class="m">Azotyny NO₂ powyżej 0,5 mg/l mogą zawyżyć ten wynik.</p>${wynik.zapis ? '' : '<button class="g" data-a="zapisz">Zapisz w telefonie</button>'}${wynik.zapis ? `<p><b>Zapisane.</b> Konto nie jest potrzebne.</p><div class="hist">${h.slice(-6).reverse().map(x => `<span>${new Date(x.d).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' })}: <b>${napis(x)}</b></span>`).join('')}</div>` : ''}<button class="d" data-a="od-nowa">Zrób test jeszcze raz</button>`;
+  if (!wynik.zapis) mow(`Wynik: ${napis(wynik)} miligramów na litr. ${o[1]}.`);
+}
+const AKCJE = {
+  dalej: () => { ton(600); idz(nr + 1); }, kropla, start,
+  pomin: () => { koniec = Date.now(); },
+  pole: b => { wynik = { od: +b.dataset.i, do: +b.dataset.i }; idz(WYNIK); }, wynik: () => idz(WYNIK), oczami: () => idz(ODCZYT), znowu: () => idz(ZDJECIE),
+  zapisz: () => { try { localStorage.setItem('pokaz-no3', JSON.stringify([...historia(), { d: Date.now(), od: wynik.od, do: wynik.do }].slice(-50))); wynik.zapis = true; } catch { /* np. tryb prywatny */ } pokazWynik(); if (!wynik.zapis) $('#panel .m').textContent = 'Ta przeglądarka nie pozwala zapisać wyniku.'; },
+  'od-nowa': () => { foto = null; idz(0); },
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) AKCJE[b.dataset.a](b); });
+$('#wstecz').onclick = () => { czuwaj(false); idz(nr === WYNIK ? ODCZYT : nr - 1); };
+$('#glos').onclick = e => { glosno = !glosno; e.currentTarget.setAttribute('aria-pressed', glosno); if (glosno) { const k = KROKI[nr]; mow(k.t ? `${k.t}. ${k.o}` : $('#panel h1').textContent); } else window.speechSynthesis?.cancel(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && zegar) czuwaj(true); });
+pokaz();
+}
+</script>
+</body>
+</html>

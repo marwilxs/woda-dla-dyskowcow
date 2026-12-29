@@ -2,6 +2,11 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 3.4.2 (29 grudnia 2026)
+
+- aktualizacja informacji o partnerach
+- napis o ilości wody do podmiany na rysunku akwarium nie jest już przycięty przy płytkim zaznaczeniu
+
 ## 3.4.1 (27 grudnia 2026)
 
 - „Uwagi na forum.pkmd.pl” na stronie głównej, w instrukcji i w stopce otwierają od razu wątek o aplikacji na forum

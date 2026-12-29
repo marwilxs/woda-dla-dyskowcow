@@ -43,7 +43,7 @@ const Grafika = (() => {
       ${a.wystroj === 'ozdobne' ? '<svg class="ziemia" viewBox="0 0 600 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46Q150 8 320 48T600 34V100H0Z" fill="#c69a63"/><path d="M0 46Q150 8 320 48T600 34V50Q450 74 310 64T0 62Z" fill="#edcf9c"/></svg>' : ''}
       ${a.rosliny ? [[2, 58, '#176a45'], [5.5, 74, '#2a9a62'], [10, 44, '#1f7f52'], [89, 60, '#1f7f52'], [93.5, 46, '#33a96e']].map((l, i) => lisc(...l, i)).join('') : ''}${ryby}
       ${a.napow ? [0, 1, 2, 3, 4, 5, 6].map(i => { const t = 5 + (i % 3); return `<i class="babel" style="--x:${84 + ((i * 5) % 7)}%;--w:${7 + (i % 3) * 4}px;--t:${t}s;--o:${opoznienie(t, i * 1.7)};--s:${-i * 26}px"></i>`; }).join('') : ''}
-      <div class="do${pas < 16 ? ' plytko' : ''}"><span>${etykieta}</span></div><div class="ubytek"></div>
+      <div class="ubytek"></div><div class="do"><span>${etykieta}</span></div>
       <svg class="fala" viewBox="0 0 800 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0V5${'q25 -7 50 0t50 0'.repeat(8)}V0Z" fill="currentColor"/></svg></div>${a.oslona !== 'otwarte' ? `<div class="pokrywa${a.oslona === 'szczelna' ? '' : ' szcz'}"></div>` : ''}</div><p class="podpis">${podpis}</p></div>`;
   }
 

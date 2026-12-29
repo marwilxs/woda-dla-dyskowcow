@@ -63,7 +63,7 @@ body.bez nav a:not([data-w0]),body.podglad nav a:not([data-w0]):not(.n-rap),body
 .zbiornik .smuga{position:absolute;top:0;height:100%;width:14%;left:16%;background:linear-gradient(#ffffff4d,#fff0);transform:skewX(-12deg)}.zbiornik .smuga+.smuga{left:60%;width:20%;opacity:.6}
 .zbiornik .fala{left:0;top:-1px;width:200%;height:9px;color:var(--pow,#07626f)}
 .ryba{position:absolute;left:0;top:var(--y);width:var(--w);transform:translateX(var(--s)) scaleX(var(--f))}.ryba svg{display:block;width:100%;height:auto;overflow:visible}
-.zbiornik .do{position:absolute;inset:0 0 auto;height:var(--pas);background:#ffffff57;border-bottom:2.5px dashed #fff}.zbiornik .do span{position:absolute;left:12px;bottom:8px;background:#fff;color:#06262d;font:600 15px/1 var(--nag);padding:7px 12px;border-radius:99px;white-space:nowrap}.zbiornik .do.plytko span{bottom:auto;top:calc(100% + 8px)}
+.zbiornik .do{position:absolute;inset:0 0 auto;height:var(--pas);background:#ffffff57;border-bottom:2.5px dashed #fff;container-type:size}.zbiornik .do span{position:absolute;left:12px;bottom:8px;background:#fff;color:#06262d;font:600 15px/1 var(--nag);padding:7px 12px;border-radius:99px;white-space:nowrap}@container (max-height:46px){.zbiornik .do span{bottom:auto;top:calc(100% + 8px)}}
 .zbiornik .ubytek{position:absolute;inset:0 0 auto;height:var(--pas);background:#0a7d8a;transform:scaleY(0);transform-origin:0 0}
 .zbiornik .pokrywa{position:absolute;top:-9px;left:-9px;right:-9px;height:9px;border-radius:6px;background:#dff7f7}.zbiornik .pokrywa.szcz{right:12%}
 .babel{position:absolute;bottom:8%;left:var(--x);width:var(--w);height:var(--w);border-radius:50%;border:1.5px solid #ffffffc0;background:#ffffff30;opacity:.8;translate:0 var(--s)}

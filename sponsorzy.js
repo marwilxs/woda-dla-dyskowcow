@@ -9,7 +9,6 @@ const Sponsorzy = (() => {
     ['zoolek', 'Zoolek', 'https://zoolek.pl/'],
     ['targi', 'Targi Lublin', 'https://zoopark.targi.lublin.pl/pl/aktualnosci/wystawa-akwarystyczna-z-polskim-klubem-milosnikow-dyskowcow/'],
     ['magazyn', 'Magazyn Akwarium', 'https://magazynakwarium.pl/tag/pkmd/'],
-    ['majewski', 'St. Majewski', 'https://st-majewski.pl/'],
     ['zoobranza', 'ZooBranża', 'https://zoobranza.com.pl/'],
   ];
   const P = {

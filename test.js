@@ -111,6 +111,15 @@ console.log(n,'sprawdzeń OK');
 
 // Numer w stopce musi zgadzać się z najnowszym wpisem w ZMIANY.md
 {
+// Zepsute dane od innej osoby nie mogą wywrócić obliczeń, a dobre zostają bez zmian.
+{
+  const S = require('./silnik.js'), teraz = Date.now();
+  const dobre = { dl: 120, szer: 50, wys: 50, profil: 'dorosle', ile: 5, pokarmy: [{ typ: 'granulat', jak: 'g', g: 5 }], filtry: [], hist: { p: { t: 1, pierw: true, pola: { ile: 4 } } }, cele: {}, zapasy: {} };
+  if (JSON.stringify(S.czyste(dobre)) !== JSON.stringify(dobre)) throw new Error('czyste zmienia dobre dane');
+  for (const zle of [{ pokarmy: 'x' }, { pokarmy: [null] }, { filtry: 5 }, { profil: 'zzz' }, { hist: 'x' }, { hist: { a: null } }, { hist: { a: { t: 2, pola: { pokarmy: 'x' } } } }, { cele: 'x' }])
+    S.raport(S.czyste({ ...dobre, ...zle }), S.dobreWpisy([{ typ: 'pomiar', t: 'x' }, { typ: 'pomiar', t: teraz, no3: 'x' }]), teraz);
+}
+
   const fs = require('fs'), stopka = fs.readFileSync(__dirname + '/index.html', 'utf8').match(/id="wersja">wersja ([\d.]+)</)?.[1], zmiany = fs.readFileSync(__dirname + '/ZMIANY.md', 'utf8').match(/^## ([\d.]+)/m)?.[1];
   if (!stopka || stopka !== zmiany) { console.error(`Wersja w stopce (${stopka}) i w ZMIANY.md (${zmiany}) różnią się`); process.exit(1); }
   const pliki = [...fs.readFileSync(__dirname + '/index.html', 'utf8').matchAll(/(?:<script src|stylesheet" href)="(?!https:)([^"]+)"/g)].map(m => m[1]);

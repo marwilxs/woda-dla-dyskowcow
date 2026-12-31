@@ -2,6 +2,12 @@
 
 Każda opublikowana zmiana dostaje nowy numer: 1.1, 1.2 i tak dalej dla nowych funkcji, 1.0.1 dla samych poprawek, 2.0 dla dużej przebudowy.
 
+## 3.4.3 (31 grudnia 2026)
+
+- błędne dane zapisane przez inną osobę albo wczytane z pliku nie blokują już widoku akwarium
+- zaostrzone reguły bazy dla osób zaproszonych (typy, daty i długości); działają po opublikowaniu w Firebase
+- opis roli „Podgląd” mówi teraz, że ta osoba może odczytać dane i dziennik
+
 ## 3.4.2 (29 grudnia 2026)
 
 - aktualizacja informacji o partnerach

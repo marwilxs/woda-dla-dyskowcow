@@ -430,7 +430,7 @@ async function wczytajKopie(el) {
   const idOk = q => q && typeof q === 'object' && typeof q.id === 'string';
   if (!Array.isArray(d?.zb) || !Array.isArray(d?.wp) || !d.zb.every(a => idOk(a) && Array.isArray(a.pokarmy) && Array.isArray(a.filtry)) || !d.wp.every(w => idOk(w) && S.jest(w.t))) return info(tl('To nie jest kopia z tej aplikacji.'));
   const dodajDo = (stare, nowe) => [...stare.filter(a => !nowe.some(b => b.id === a.id)), ...nowe];
-  d.zb = dopasujLok(d.zb);
+  d.zb = dopasujLok(d.zb.map(S.czyste));
   for (const a of st.zb) { // akwaria, które plik zastąpi
     const n = d.zb.find(q => q.id === a.id), zb = {}, wpisy = Object.fromEntries(d.wp.filter(w => w.aq === a.id).map(w => [w.id, w])); if (!n && !Object.keys(wpisy).length) continue;
     if (n) { for (const k of ['nazwa', 'zapasy', ...S.DANE]) zb[k] = n[k] ?? null; for (const k of new Set([...Object.keys(a.hist || {}), ...Object.keys(n.hist || {})])) zb['hist.' + k] = n.hist?.[k] ?? null; }
@@ -570,7 +570,7 @@ function rOsoby() {
     : tl`<p>Miejsce z akwariami, na przykład dom albo biuro. Zaproszone osoby widzą wszystkie jego akwaria.</p><div class="rzad" style="align-items:end"><label for="o-lok" style="flex:0 1 300px">To akwarium jest w<select id="o-lok">${opcjeLok(l)}<option value="+">+ Nowa lokalizacja</option></select></label><button data-a="lok-nazwa">Zmień nazwę lokalizacji</button></div>
     <h3 style="margin-top:20px">Kto ma dostęp do „${esc(nazwaLok(a))}”</h3>${!konto ? `<p>${chmura ? tl('Zaloguj się, żeby zaprosić domowników. Każdy używa własnego konta.') : tl('Zapraszanie działa po zalogowaniu.')}</p>${chmura ? tl('<button class="g" data-a="zaloguj">Zaloguj się</button>') : ''}` : st.brakRegul ? tl('<p>Udostępnianie nie jest jeszcze włączone w bazie. Twoje akwaria działają normalnie.</p>')
     : tl`<div class="rzad" style="margin-top:12px"><button class="g" data-a="zapros">Zaproś osobę</button><button data-a="kod">Mam kod od kogoś</button></div><ul class="osoby"><li><span><b>Ty</b><small>${esc(konto.nazwa)}</small></span><span>Właściciel</span></li>${os.map(o => tl`<li><span><b>${esc(o.nazwa)}</b><small>${esc(o.mail)}</small></span><span class="rzad"><select data-rola="${esc(o.id)}" aria-label="Uprawnienia: ${esc(o.nazwa)}">${Object.entries(ROLE).map(([k, n]) => `<option value="${k}"${o.lok[l] === k ? tl(' selected') : ''}>${n}</option>`).join('')}</select><button class="maly" data-a="usun-osobe" data-id="${esc(o.id)}">Odbierz dostęp</button></span></li>`).join('')}${kody.map(k => tl`<li><span><b>Kod ${ladnyKod(k.kod)}</b><small>${ROLE[k.rola]}, czeka na użycie, ważny do ${esc(dataKr(k.do))}</small></span><span class="rzad"><button class="maly" data-a="kopiuj" data-tekst="${esc(zacheta(k.kod))}">Kopiuj</button><button class="maly" data-a="usun-kod" data-kod="${esc(k.kod)}">Unieważnij</button></span></li>`).join('')}</ul>`}`}
-    <p style="margin-top:18px"><a href="#raport">Zobacz raport stanu</a>, czyli to, co widzi osoba z podglądem.</p>`;
+    <p style="margin-top:18px"><a href="#raport">Zobacz raport stanu</a>, który aplikacja pokazuje osobie z podglądem.</p>`;
   if (html !== osobyHtml) { osobyHtml = html; const f0 = document.activeElement?.id; $('#osoby').innerHTML = html; if (f0 === 'o-lok') $('#o-lok')?.focus(); }
 }
 const ladnyKod = k => `${k.slice(0, 4)}-${k.slice(4)}`;
@@ -582,7 +582,7 @@ function oknoLok(nowa) {
 const mojeImie = () => pam.get('dyskowce-imie') || st.osoby[0]?.wlN || konto?.imie || '';
 const poleImie = () => tl`<label for="d-imie">Twoje imię<input id="d-imie" name="imie" maxlength="40" autocomplete="given-name" value="${esc(mojeImie())}"></label>`;
 function oknoZapros() {
-  oknoHtml('zapros', tl('Zaproś osobę'), tl`<p style="margin:0">Dostęp obejmie wszystkie akwaria w lokalizacji „${esc(nazwaLok(z()))}”: ${wLok(z()).map(a => esc(a.nazwa)).join(', ')}.</p><label for="d-rola">Co może robić<select id="d-rola" name="rola"><option value="edycja">Edycja: wpisuje pomiary i podmiany, zmienia ustawienia</option><option value="podglad">Podgląd: widzi tylko raport stanu</option></select></label>${poleImie()}${konto.mail ? tl`<p class="maly2" style="margin:0">Ta osoba zobaczy Twoje imię i adres ${esc(konto.mail)}, żeby nie pomylić Twoich akwariów z innymi.</p>` : ''}`, tl('Utwórz kod'));
+  oknoHtml('zapros', tl('Zaproś osobę'), tl`<p style="margin:0">Dostęp obejmie wszystkie akwaria w lokalizacji „${esc(nazwaLok(z()))}”: ${wLok(z()).map(a => esc(a.nazwa)).join(', ')}.</p><label for="d-rola">Co może robić<select id="d-rola" name="rola"><option value="edycja">Edycja: wpisuje pomiary i podmiany, zmienia ustawienia</option><option value="podglad">Podgląd: nie zmienia nic, ale widzi dane i dziennik</option></select></label>${poleImie()}${konto.mail ? tl`<p class="maly2" style="margin:0">Ta osoba zobaczy Twoje imię i adres ${esc(konto.mail)}, żeby nie pomylić Twoich akwariów z innymi.</p>` : ''}`, tl('Utwórz kod'));
 }
 function oknoKod() {
   if (!chmura) return info(tl('Dołączanie wymaga internetu. Odśwież stronę i spróbuj ponownie.'));
@@ -665,7 +665,7 @@ function podlaczCudze(wl, mail) {
   const gotowe = () => { if (!st.gotO) st.gotO = true; pokaz(); };
   const poznany = (id, dok) => { // akwarium pokazujemy dopiero z jego wpisami, żeby plan nie mignął bez testów
     const b = c.nasluch.get(id); if (!b || !b.dok || !b.wp) return; const byl = st.zb.find(a => a.id === id);
-    const a = { ...naloz(structuredClone(b.dok), czeka[id]), id, _wl: wl, _wlN: c.ja.wlN || tl('właściciel'), _wlM: c.mail, _rola: c.ja.edy.includes(id) ? 'edycja' : 'podglad' }, wp = b.wp, inne = uporz(a) !== uporz(byl), inneW = uporz(wp) !== uporz(st.wp.filter(w => w.aq === id));
+    const a = { ...S.czyste(naloz(structuredClone(b.dok), czeka[id])), id, _wl: wl, _wlN: c.ja.wlN || tl('właściciel'), _wlM: c.mail, _rola: c.ja.edy.includes(id) ? 'edycja' : 'podglad' }, wp = b.wp, inne = uporz(a) !== uporz(byl), inneW = uporz(wp) !== uporz(st.wp.filter(w => w.aq === id));
     if (!inne && !inneW) return gotowe();
     st.zb = byl ? st.zb.map(q => (q.id === id ? a : q)) : [...st.zb, a]; st.wp = [...st.wp.filter(w => w.aq !== id), ...wp];
     if (st.nowy) { st.nowy = false; wybierz(id); }
@@ -682,7 +682,7 @@ function podlaczCudze(wl, mail) {
       const stopy = [], n = () => stopy.forEach(x => x()); c.nasluch.set(id, n);
       const zle = () => { if (c.nasluch.get(id) !== n) return; n(); c.nasluch.delete(id); zdejmij(a => a.id === id); gotowe(); };
       stopy.push(c.zb.doc(id).onSnapshot(d => { if (!d.exists()) return d.metadata.fromCache ? undefined : zle(); n.dok = d.data(); poznany(id); }, zle));
-      stopy.push(c.wp.gdzie('aq', id).onSnapshot(q => { if (q.metadata.fromCache && q.empty) return; n.wp = q.docs.map(d => ({ ...d.data(), id: d.id })); poznany(id); }, zle));
+      stopy.push(c.wp.gdzie('aq', id).onSnapshot(q => { if (q.metadata.fromCache && q.empty) return; n.wp = S.dobreWpisy(q.docs.map(d => ({ ...d.data(), id: d.id }))); poznany(id); }, zle));
     }
     if (!moje.length) gotowe();
   }, () => { odlacz(wl); gotowe(); });
@@ -971,7 +971,7 @@ function podlacz(kz, kw) {
   const porz = l => [...l].sort((a, b) => (a.utw || 0) - (b.utw || 0));
   kolZ.onSnapshot(s => {
     if (s.metadata.fromCache && s.empty) return;
-    const nowe = porz(s.docs.map(d => ({ ...naloz(structuredClone(d.data()), czeka[d.id]), id: d.id })));
+    const nowe = porz(s.docs.map(d => ({ ...S.czyste(naloz(structuredClone(d.data()), czeka[d.id])), id: d.id })));
     const inne = uporz(nowe) !== uporz(st.zb.filter(a => !a._wl));
     st.zb = [...nowe, ...st.zb.filter(a => a._wl)]; st.swieze = !s.metadata.fromCache; const pierwszy = !st.gotZ; st.gotZ = true; ok(s);
     if (inne) listaZb();
@@ -980,7 +980,7 @@ function podlacz(kz, kw) {
   }, zle);
   kolW.orderBy('t', 'desc').limit(1000).onSnapshot(s => {
     if (s.metadata.fromCache && s.empty) return;
-    const wp = s.docs.map(d => ({ ...d.data(), id: d.id })), wspolne = new Set(st.zb.filter(a => a._wl).map(a => a.id)), inne = uporz(wp) !== uporz(st.wp.filter(w => !wspolne.has(w.aq)));
+    const wp = S.dobreWpisy(s.docs.map(d => ({ ...d.data(), id: d.id }))), wspolne = new Set(st.zb.filter(a => a._wl).map(a => a.id)), inne = uporz(wp) !== uporz(st.wp.filter(w => !wspolne.has(w.aq)));
     st.wp = [...wp, ...st.wp.filter(w => wspolne.has(w.aq))]; const pierwszy = !st.gotW; st.gotW = true; ok(s); if (inne || pierwszy) pokaz(); if (pierwszy) { oddajSzkic(); zPrzegladarki(); }
   }, zle);
 }

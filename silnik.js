@@ -612,6 +612,23 @@ const Silnik = (() => {
     return { plan: p, wiersze, ostrz, stan: jestOc('alarm') ? 'alarm' : !['nh4', 'no2', 'no3', 'ph'].every(mam) ? 'brak' : jestOc('uwaga') ? 'uwaga' : 'ok' };
   };
 
-  return { DANE, pierwotne, zmiany, polaNa, zNa, stany, srednica, obciazenie, swiezaZmiana, dni, raport, GLONY, RODZAJE, OCENY, MOC, glony, bezGlonow, DZIEN, PROFILE, MINERALY, POKARMY, OSLONY, WYSTROJE, METODY, SKLADNIKI, KSZTALTY, POLA, HARMONOGRAM, jest, brutto, powierzchnia, litry, cele, obsada, gramy, bialko, karmienie, udzialNH3, poPodmianie, parowanieWzor, parowanie, przepis, ostatnie, przyrost, przyrostEC, dojrzalosc, harmonogram, plan, prognoza, dojscie, filtracja, ocena, ostrzezenia };
+  // Dane mogą pochodzić od innej osoby albo z pliku: to, co ma zły typ, pomijamy, żeby nie wywróciło widoku.
+  const ob = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const czystePola = p => {
+    const o = { ...p };
+    for (const k of ['pokarmy', 'filtry']) if (k in o) o[k] = Array.isArray(o[k]) ? o[k].filter(ob) : [];
+    if ('profil' in o && !Object.hasOwn(PROFILE, o.profil)) o.profil = 'dorosle';
+    for (const k of ['cele', 'glony', 'zapasy']) if (o[k] != null && !ob(o[k])) o[k] = {};
+    return o;
+  };
+  const czyste = a => {
+    const o = czystePola(a);
+    if ('hist' in o) o.hist = Object.fromEntries(Object.entries(ob(o.hist) ? o.hist : {})
+      .filter(([, w]) => ob(w) && ob(w.pola) && jest(w.t)).map(([k, w]) => [k, { ...w, pola: czystePola(w.pola) }]));
+    return o;
+  };
+  const dobreWpisy = l => l.filter(w => jest(w.t));
+
+  return { czyste, dobreWpisy, DANE, pierwotne, zmiany, polaNa, zNa, stany, srednica, obciazenie, swiezaZmiana, dni, raport, GLONY, RODZAJE, OCENY, MOC, glony, bezGlonow, DZIEN, PROFILE, MINERALY, POKARMY, OSLONY, WYSTROJE, METODY, SKLADNIKI, KSZTALTY, POLA, HARMONOGRAM, jest, brutto, powierzchnia, litry, cele, obsada, gramy, bialko, karmienie, udzialNH3, poPodmianie, parowanieWzor, parowanie, przepis, ostatnie, przyrost, przyrostEC, dojrzalosc, harmonogram, plan, prognoza, dojscie, filtracja, ocena, ostrzezenia };
 })();
 if (typeof module !== 'undefined') module.exports = Silnik;

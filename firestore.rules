@@ -12,6 +12,24 @@ service cloud.firestore {
     function male() { return nowy().size() <= 60; }
     function zmienione() { return nowy().diff(resource.data).affectedKeys(); }
 
+    // Typy, daty i długości pilnujemy przy zapisach osób zaproszonych, żeby nie mogły popsuć widoku akwarium.
+    function num(k) { let v = nowy().get(k, null); return v == null || v is number; }
+    function txt(k, n) { let v = nowy().get(k, null); return v == null || (v is string && v.size() <= n); }
+    function lst(k, n) { let v = nowy().get(k, null); return v == null || (v is list && v.size() <= n); }
+    function mapa(k) { let v = nowy().get(k, null); return v == null || v is map; }
+    function dobryWpis() {
+      return nowy().typ in ['pomiar', 'podmiana', 'dolewka', 'serwis']
+             && nowy().aq is string && nowy().t is number && nowy().t > 0 && nowy().t < request.time.toMillis() + 86400000
+             && num('l') && num('ec') && num('ecW') && num('temp') && num('ph') && num('nh4') && num('no2') && num('no3')
+             && num('kh') && num('gh') && num('cl') && num('po4') && num('glony') && num('parow')
+             && txt('uw', 1000) && txt('ktoN', 60) && txt('co', 30) && txt('rodzaj', 30);
+    }
+    function dobreAkwarium() {
+      return lst('pokarmy', 30) && lst('filtry', 30) && mapa('hist') && mapa('cele') && mapa('glony') && mapa('zapasy')
+             && txt('inne', 200) && txt('podloze', 200)
+             && nowy().get('profil', 'dorosle') in ['heckel', 'zielony', 'brazowy', 'dorosle', 'mlode', 'tarlo'];
+    }
+
     match /akwaria/{uid} {
       function wlasne() { return konto() && ja() == uid; }
       function dostep() { return get(/databases/$(database)/documents/akwaria/$(uid)/osoby/$(ja())).data; }
@@ -23,15 +41,15 @@ service cloud.firestore {
         allow create, update: if wlasne() && male();
         allow get: if widzi(id);
         // Nazwę akwarium, lokalizację i jej nazwę zmienia tylko właściciel.
-        allow update: if edytuje(id) && male() && !zmienione().hasAny(['nazwa', 'lok', 'lokN', 'utw']);
+        allow update: if edytuje(id) && male() && !zmienione().hasAny(['nazwa', 'lok', 'lokN', 'utw']) && dobreAkwarium();
       }
 
       match /wpisy/{id} {
         allow read, delete: if wlasne();
         allow create, update: if wlasne() && male();
         allow read: if widzi(resource.data.aq);
-        allow create: if edytuje(nowy().aq) && male() && nowy().kto == ja();
-        allow update: if edytuje(resource.data.aq) && male() && !zmienione().hasAny(['aq', 'kto', 'ktoN']);
+        allow create: if edytuje(nowy().aq) && male() && nowy().kto == ja() && dobryWpis();
+        allow update: if edytuje(resource.data.aq) && male() && !zmienione().hasAny(['aq', 'kto', 'ktoN']) && dobryWpis();
         allow delete: if edytuje(resource.data.aq) && resource.data.get('kto', '') == ja();
       }
 
